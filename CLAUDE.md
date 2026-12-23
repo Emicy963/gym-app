@@ -5,7 +5,7 @@
 
 ## 0. Estado atual
 
-- Fase 1 aprovada. Feito: 1 monorepo; 2 auth, perfis e base de permissões (inclui o modelo `Exercise` e o seu CRUD). Falta: 3 seeds do catálogo e programas, 4 sessões e `sync/`, 5 base do frontend e sincronização, 6 registo do treino e Hoje, 7 restantes ecrãs, 8 PWA e publicação.
+- Fase 1 aprovada. Feito: 1 monorepo; 2 auth, perfis e base de permissões; 3 catálogo, programas, templates e clone. Falta: 4 sessões e `sync/`, 5 base do frontend e sincronização, 6 registo do treino e Hoje, 7 restantes ecrãs, 8 PWA e publicação.
 - Filtragem por dono em `backend/core/ownership.py`: cada modelo com dono define `OWNER_PATH`. Um modelo ou endpoint novo tem de entrar em `me/export/` e em `OWNED` (`tests/test_isolation.py`), senão os testes falham.
 
 **Desvios aprovados no plano da fase 1** (prevalecem sobre as secções 5 e 7):
@@ -25,6 +25,7 @@ docker compose up -d --wait
 py -3.13 -m venv backend/.venv
 backend/.venv/Scripts/python -m pip install -r backend/requirements-dev.txt
 backend/.venv/Scripts/python backend/manage.py migrate
+backend/.venv/Scripts/python backend/manage.py seed
 backend/.venv/Scripts/python backend/manage.py createsuperuser
 npm --prefix frontend install
 ```
@@ -37,7 +38,7 @@ npm --prefix frontend install
 | Formatação | `.venv/Scripts/python -m ruff format .` | — |
 | Build | — | `npm run build` (inclui tipos) |
 
-O PostgreSQL usa a porta 5433. `config.settings` é produção e exige variáveis de ambiente; `config.settings_dev` é desenvolvimento e testes.
+O PostgreSQL usa a porta 5433. `seed` cria o catálogo global e os templates; pode repetir-se, porque nunca altera o que já existe. `config.settings` é produção e exige variáveis de ambiente; `config.settings_dev` é desenvolvimento e testes.
 
 ## 1. O produto
 
