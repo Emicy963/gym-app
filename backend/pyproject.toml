@@ -6,5 +6,8 @@ testpaths = ["tests"]
 line-length = 100
 extend-exclude = ["migrations"]
 
+[tool.ruff.lint.per-file-ignores]
+"training/management/commands/seed.py" = ["E501"]
+
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "DJ"]

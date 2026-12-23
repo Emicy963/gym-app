@@ -1,0 +1,220 @@
+"""Catálogo global e templates. Pode correr a cada publicação: nunca altera o que já existe."""
+
+from decimal import Decimal
+
+from django.core.management.base import BaseCommand
+from django.db import transaction
+
+from training.models import Exercise, PlannedExercise, Program, TrainingDay
+
+# nome, músculo primário, secundários, equipamento
+EXERCISES = [
+    ("Supino plano com barra", "chest", "triceps front_delts", "barbell"),
+    ("Supino plano com halteres", "chest", "triceps front_delts", "dumbbell"),
+    ("Supino inclinado com barra", "chest", "front_delts triceps", "barbell"),
+    ("Supino inclinado com halteres", "chest", "front_delts triceps", "dumbbell"),
+    ("Supino inclinado no Smith", "chest", "front_delts triceps", "smith"),
+    ("Supino na máquina", "chest", "triceps front_delts", "machine"),
+    ("Aberturas na polia", "chest", "front_delts", "cable"),
+    ("Aberturas na máquina", "chest", "front_delts", "machine"),
+    ("Fundos nas paralelas", "chest", "triceps front_delts", "bodyweight"),
+    ("Flexões", "chest", "triceps front_delts", "bodyweight"),
+    ("Elevações", "back", "biceps", "bodyweight"),
+    ("Puxada com pegada neutra", "back", "biceps", "cable"),
+    ("Puxada com pegada larga", "back", "biceps", "cable"),
+    ("Puxada unilateral na polia", "back", "biceps", "cable"),
+    ("Pullover na polia", "back", "", "cable"),
+    ("Remada com apoio no peito", "back", "rear_delts biceps", "machine"),
+    ("Remada sentada na polia", "back", "rear_delts biceps", "cable"),
+    ("Remada curvada com barra", "back", "rear_delts biceps", "barbell"),
+    ("Remada com halter", "back", "rear_delts biceps", "dumbbell"),
+    ("Peso morto", "back", "glutes hamstrings traps", "barbell"),
+    ("Encolhimentos com halteres", "traps", "forearms", "dumbbell"),
+    ("Encolhimentos com barra", "traps", "forearms", "barbell"),
+    ("Press militar com barra", "front_delts", "side_delts triceps", "barbell"),
+    ("Press de ombros com halteres", "front_delts", "side_delts triceps", "dumbbell"),
+    ("Press de ombros na máquina", "front_delts", "side_delts triceps", "machine"),
+    ("Elevação lateral com halteres", "side_delts", "", "dumbbell"),
+    ("Elevação lateral na polia", "side_delts", "", "cable"),
+    ("Elevação lateral na máquina", "side_delts", "", "machine"),
+    ("Aberturas invertidas na máquina", "rear_delts", "", "machine"),
+    ("Aberturas invertidas na polia", "rear_delts", "", "cable"),
+    ("Face pull", "rear_delts", "traps", "cable"),
+    ("Curl com barra", "biceps", "forearms", "barbell"),
+    ("Curl inclinado com halteres", "biceps", "", "dumbbell"),
+    ("Curl martelo", "biceps", "forearms", "dumbbell"),
+    ("Curl na polia", "biceps", "", "cable"),
+    ("Curl Scott na máquina", "biceps", "", "machine"),
+    ("Extensão de tríceps na polia", "triceps", "", "cable"),
+    ("Extensão de tríceps acima da cabeça na polia", "triceps", "", "cable"),
+    ("Tríceps testa", "triceps", "", "barbell"),
+    ("Supino com pegada fechada", "triceps", "chest front_delts", "barbell"),
+    ("Curl de punho", "forearms", "", "dumbbell"),
+    ("Agachamento com barra", "quads", "glutes", "barbell"),
+    ("Agachamento frontal", "quads", "glutes", "barbell"),
+    ("Hack squat", "quads", "glutes", "machine"),
+    ("Prensa de pernas", "quads", "glutes", "machine"),
+    ("Agachamento búlgaro", "quads", "glutes", "dumbbell"),
+    ("Afundos com halteres", "quads", "glutes", "dumbbell"),
+    ("Extensão de pernas", "quads", "", "machine"),
+    ("Peso morto romeno", "hamstrings", "glutes back", "barbell"),
+    ("Peso morto romeno com halteres", "hamstrings", "glutes back", "dumbbell"),
+    ("Flexão de pernas deitado", "hamstrings", "", "machine"),
+    ("Flexão de pernas sentado", "hamstrings", "", "machine"),
+    ("Hip thrust", "glutes", "hamstrings", "barbell"),
+    ("Abdução da anca na máquina", "glutes", "", "machine"),
+    ("Extensão da anca na polia", "glutes", "hamstrings", "cable"),
+    ("Gémeos em pé na máquina", "calves", "", "machine"),
+    ("Gémeos sentado", "calves", "", "machine"),
+    ("Gémeos na prensa", "calves", "", "machine"),
+    ("Crunch na polia", "abs", "", "cable"),
+    ("Elevação de pernas suspenso", "abs", "", "bodyweight"),
+    ("Prancha", "abs", "", "bodyweight"),
+]
+
+# dia: (nome, dia da semana, [(exercício, séries, rep_min, rep_max, descanso)])
+# fmt: off
+TEMPLATES = [
+    {
+        "name": "Alto volume · 5 dias",
+        "description": "Mais séries por músculo, a 2 repetições da falha. A última série vai a 1.",
+        "rir": (2, 1),
+        "days": [
+            ("Push", 0, [
+                ("Supino inclinado com halteres", 4, 6, 10, 150),
+                ("Supino na máquina", 3, 8, 12, 120),
+                ("Aberturas na polia", 3, 10, 15, 90),
+                ("Elevação lateral com halteres", 4, 10, 15, 90),
+                ("Extensão de tríceps na polia", 3, 8, 12, 90),
+                ("Extensão de tríceps acima da cabeça na polia", 3, 10, 15, 90),
+            ]),
+            ("Pernas · quadríceps", 1, [
+                ("Hack squat", 4, 6, 10, 180),
+                ("Prensa de pernas", 3, 8, 12, 150),
+                ("Extensão de pernas", 3, 10, 15, 90),
+                ("Flexão de pernas deitado", 3, 8, 12, 90),
+                ("Gémeos em pé na máquina", 4, 8, 12, 90),
+                ("Crunch na polia", 3, 10, 15, 60),
+            ]),
+            ("Pull", 3, [
+                ("Puxada com pegada neutra", 4, 8, 12, 150),
+                ("Remada com apoio no peito", 4, 8, 12, 150),
+                ("Pullover na polia", 3, 10, 15, 90),
+                ("Aberturas invertidas na máquina", 4, 12, 15, 90),
+                ("Curl inclinado com halteres", 3, 8, 12, 90),
+                ("Curl martelo", 3, 8, 12, 90),
+            ]),
+            ("Pernas · posteriores", 4, [
+                ("Peso morto romeno", 4, 6, 10, 180),
+                ("Flexão de pernas sentado", 4, 8, 12, 90),
+                ("Agachamento búlgaro", 3, 8, 12, 120),
+                ("Hip thrust", 3, 8, 12, 120),
+                ("Gémeos sentado", 4, 10, 15, 90),
+                ("Elevação de pernas suspenso", 3, 8, 15, 60),
+            ]),
+            ("Tronco", 5, [
+                ("Supino inclinado no Smith", 4, 8, 12, 150),
+                ("Puxada com pegada larga", 4, 8, 12, 150),
+                ("Remada sentada na polia", 3, 8, 12, 120),
+                ("Elevação lateral na polia", 4, 12, 15, 90),
+                ("Curl na polia", 3, 10, 15, 90),
+                ("Tríceps testa", 3, 8, 12, 90),
+            ]),
+        ],
+    },
+    {
+        "name": "Baixo volume · 4 dias",
+        "description": "Poucas séries, muito perto da falha, com cada músculo treinado 2 vezes.",
+        "rir": (1, 0),
+        "days": [
+            ("Tronco A", 0, [
+                ("Supino inclinado com halteres", 2, 6, 10, 180),
+                ("Puxada com pegada neutra", 2, 6, 10, 180),
+                ("Supino na máquina", 2, 8, 12, 150),
+                ("Remada com apoio no peito", 2, 6, 10, 150),
+                ("Elevação lateral na polia", 2, 10, 15, 90),
+                ("Curl inclinado com halteres", 2, 8, 12, 90),
+                ("Extensão de tríceps na polia", 2, 8, 12, 90),
+            ]),
+            ("Pernas A", 1, [
+                ("Hack squat", 2, 6, 10, 180),
+                ("Flexão de pernas sentado", 2, 8, 12, 120),
+                ("Extensão de pernas", 2, 10, 15, 120),
+                ("Gémeos em pé na máquina", 2, 8, 12, 90),
+                ("Crunch na polia", 2, 10, 15, 90),
+            ]),
+            ("Tronco B", 3, [
+                ("Remada sentada na polia", 2, 6, 10, 180),
+                ("Supino inclinado no Smith", 2, 6, 10, 180),
+                ("Puxada com pegada larga", 2, 8, 12, 150),
+                ("Aberturas na máquina", 2, 10, 15, 90),
+                ("Elevação lateral com halteres", 2, 10, 15, 90),
+                ("Aberturas invertidas na máquina", 2, 10, 15, 90),
+                ("Curl Scott na máquina", 2, 8, 12, 90),
+                ("Extensão de tríceps acima da cabeça na polia", 2, 8, 12, 90),
+            ]),
+            ("Pernas B", 4, [
+                ("Peso morto romeno", 2, 6, 10, 180),
+                ("Prensa de pernas", 2, 8, 12, 180),
+                ("Flexão de pernas deitado", 2, 8, 12, 120),
+                ("Hip thrust", 2, 8, 12, 150),
+                ("Gémeos sentado", 2, 10, 15, 90),
+            ]),
+        ],
+    },
+]
+
+# fmt: on
+INCREMENTS = {"dumbbell": Decimal("2")}
+
+
+class Command(BaseCommand):
+    help = "Cria o catálogo global de exercícios e os templates que ainda não existam."
+
+    @transaction.atomic
+    def handle(self, **options):
+        catalog = {e.name: e for e in Exercise.objects.filter(owner=None)}
+        missing = [
+            Exercise(
+                name=name,
+                primary_muscle=primary,
+                secondary_muscles=secondary.split(),
+                equipment=equipment,
+            )
+            for name, primary, secondary, equipment in EXERCISES
+            if name not in catalog
+        ]
+        for exercise in missing:
+            exercise.full_clean()
+        Exercise.objects.bulk_create(missing)
+        catalog |= {e.name: e for e in missing}
+
+        created = 0
+        for template in TEMPLATES:
+            if Program.objects.filter(owner=None, name=template["name"]).exists():
+                continue
+            program = Program.objects.create(
+                name=template["name"], description=template["description"]
+            )
+            rir, rir_last = template["rir"]
+            for order, (name, weekday, planned) in enumerate(template["days"]):
+                day = TrainingDay.objects.create(
+                    program=program, name=name, weekday=weekday, order=order
+                )
+                PlannedExercise.objects.bulk_create(
+                    PlannedExercise(
+                        training_day=day,
+                        order=i,
+                        exercise=catalog[exercise],
+                        sets=sets,
+                        rep_min=rep_min,
+                        rep_max=rep_max,
+                        rest_seconds=rest,
+                        target_rir=rir,
+                        target_rir_last=rir_last,
+                        load_increment=INCREMENTS.get(catalog[exercise].equipment, Decimal("2.5")),
+                    )
+                    for i, (exercise, sets, rep_min, rep_max, rest) in enumerate(planned)
+                )
+            created += 1
+        self.stdout.write(f"{len(missing)} exercícios e {created} templates criados.")
