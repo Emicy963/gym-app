@@ -1,0 +1,111 @@
+from django.contrib.auth import authenticate, login, logout
+from django.utils import timezone
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import ensure_csrf_cookie
+from rest_framework import status
+from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from training.models import Exercise
+from training.serializers import ExerciseSerializer
+
+from .authentication import AnonymousCsrfAuthentication
+from .models import CONSENT_VERSION, User
+from .serializers import LoginSerializer, MeSerializer, RegisterSerializer
+
+
+@method_decorator(ensure_csrf_cookie, name="dispatch")
+class CsrfView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class RegisterView(APIView):
+    authentication_classes = [AnonymousCsrfAuthentication]
+    permission_classes = [AllowAny]
+    throttle_scope = "auth"
+
+    def post(self, request):
+        serializer = RegisterSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = User.objects.create_user(
+            serializer.validated_data["email"],
+            serializer.validated_data["password"],
+            consent_at=timezone.now(),
+            consent_version=CONSENT_VERSION,
+        )
+        login(request, user)
+        return Response(MeSerializer(user.profile).data, status=status.HTTP_201_CREATED)
+
+
+class LoginView(APIView):
+    authentication_classes = [AnonymousCsrfAuthentication]
+    permission_classes = [AllowAny]
+    throttle_scope = "auth"
+
+    def post(self, request):
+        serializer = LoginSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = authenticate(
+            request,
+            username=serializer.validated_data["email"],
+            password=serializer.validated_data["password"],
+        )
+        if user is None:
+            raise ValidationError({"detail": "Email ou palavra-passe incorretos."})
+        login(request, user)
+        return Response(MeSerializer(user.profile).data)
+
+
+class LogoutView(APIView):
+    def post(self, request):
+        logout(request)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class MeView(APIView):
+    def get_throttles(self):
+        # Eliminar a conta verifica a palavra-passe, por isso tem o mesmo limite do login.
+        if self.request.method == "DELETE":
+            self.throttle_scope = "auth"
+        return super().get_throttles()
+
+    def get(self, request):
+        return Response(MeSerializer(request.user.profile).data)
+
+    def patch(self, request):
+        serializer = MeSerializer(request.user.profile, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
+    def delete(self, request):
+        user = request.user
+        password = request.data.get("password")
+        if not isinstance(password, str) or not user.check_password(password):
+            raise ValidationError({"password": ["Palavra-passe incorreta."]})
+        user.delete()
+        logout(request)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ExportView(APIView):
+    def get(self, request):
+        user = request.user
+        return Response(
+            {
+                "account": {
+                    **MeSerializer(user.profile).data,
+                    "date_joined": user.date_joined,
+                    "consent_at": user.consent_at,
+                    "consent_version": user.consent_version,
+                },
+                "exercises": ExerciseSerializer(Exercise.objects.owned_by(user), many=True).data,
+            },
+            headers={"Content-Disposition": 'attachment; filename="os-meus-dados.json"'},
+        )

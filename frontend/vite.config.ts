@@ -5,7 +5,7 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    // Mesma origem que em produção: os cookies de sessão e CSRF funcionam sem CORS.
-    proxy: { '/api': 'http://127.0.0.1:8000' },
+    // Mesma origem que em produção. changeOrigin a false mantém o Host, que o CSRF compara.
+    proxy: { '/api': { target: 'http://127.0.0.1:8000', changeOrigin: false } },
   },
 })
