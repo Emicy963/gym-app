@@ -1,0 +1,20 @@
+name: gym-app
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: gym
+      POSTGRES_USER: gym
+      POSTGRES_PASSWORD: gym
+    ports:
+      # Só local, e na 5433 para não colidir com um PostgreSQL já instalado.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gym"]
+      interval: 2s
+      retries: 15
+      start_period: 120s
+volumes:
+  db_data:
