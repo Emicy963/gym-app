@@ -110,7 +110,7 @@ class ProgramSerializer(serializers.ModelSerializer):
             exercises = data.pop("exercises")
             day = TrainingDay(program=program, order=order, **data)
             day.save()
-            # shortcut: recriar perde `progression_params`, que a API ainda não expõe; rever na fase 2.
+            # shortcut: recriar perde `progression_params`, ainda fora da API; rever na fase 2.
             day.exercises.all().delete()
             PlannedExercise.objects.bulk_create(
                 PlannedExercise(training_day=day, order=i, **planned)
