@@ -1,5 +1,4 @@
 from django.db import transaction
-from django.db.models import RestrictedError
 from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -17,11 +16,9 @@ class ExerciseViewSet(OwnedViewSet):
     serializer_class = ExerciseSerializer
 
     def perform_destroy(self, exercise):
-        try:
-            exercise.delete()
-        except RestrictedError:
-            exercise.is_archived = True
-            exercise.save(update_fields=["is_archived"])
+        # Arquiva sempre: outro dispositivo pode ter séries deste exercício por enviar.
+        exercise.is_archived = True
+        exercise.save(update_fields=["is_archived"])
 
 
 class ProgramViewSet(OwnedViewSet):

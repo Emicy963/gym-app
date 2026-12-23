@@ -8,8 +8,9 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from training.models import Exercise, Program
+from training.models import Exercise, Program, Session, SetLog
 from training.serializers import ExerciseSerializer, ProgramSerializer
+from training.sync import SessionSerializer, SetLogSerializer
 
 from .authentication import AnonymousCsrfAuthentication
 from .models import CONSENT_VERSION, User
@@ -107,6 +108,8 @@ class ExportView(APIView):
                 },
                 "exercises": ExerciseSerializer(Exercise.objects.owned_by(user), many=True).data,
                 "programs": ProgramSerializer(Program.objects.owned_by(user), many=True).data,
+                "sessions": SessionSerializer(Session.objects.owned_by(user), many=True).data,
+                "sets": SetLogSerializer(SetLog.objects.owned_by(user), many=True).data,
             },
             headers={"Content-Disposition": 'attachment; filename="os-meus-dados.json"'},
         )

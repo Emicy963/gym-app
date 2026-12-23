@@ -1,6 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
+from training.sync import SyncView
 from training.views import ExerciseViewSet, ProgramViewSet, TemplateViewSet
 
 router = SimpleRouter()
@@ -10,5 +11,6 @@ router.register("templates", TemplateViewSet, basename="template")
 
 urlpatterns = [
     path("", include("accounts.urls")),
+    path("sync/", SyncView.as_view(), name="sync"),
     path("", include(router.urls)),
 ]

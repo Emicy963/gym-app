@@ -31,7 +31,7 @@ class ExerciseSerializer(serializers.ModelSerializer):
         if self.instance:
             same_name = same_name.exclude(pk=self.instance.pk)
         if same_name.exists():
-            raise serializers.ValidationError("Já tens um exercício com este nome.")
+            raise serializers.ValidationError("Já tens um exercício com este nome, ou arquivado.")
         return value
 
 

@@ -143,12 +143,11 @@ def test_templates_never_expose_athletes_programs(client, ana, rui):
     assert client.delete(f"{LIST}{template.pk}/").status_code == 404
 
 
-def test_used_exercise_is_archived_and_unused_is_deleted(client, ana):
-    used, unused = make_exercise(ana, "Usado"), make_exercise(ana, "Livre")
-    save(client, day("A", planned(used)))
-    for exercise in (used, unused):
-        assert client.delete(reverse("exercise-detail", args=[exercise.pk])).status_code == 204
-    assert list(Exercise.objects.values_list("name", "is_archived")) == [("Usado", True)]
+def test_deleting_an_exercise_archives_it(client, ana):
+    exercise = make_exercise(ana)
+    assert client.delete(reverse("exercise-detail", args=[exercise.pk])).status_code == 204
+    exercise.refresh_from_db()
+    assert exercise.is_archived
 
 
 def test_admin_shows_templates_but_not_athletes_data(admin_client, ana):

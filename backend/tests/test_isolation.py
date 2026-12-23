@@ -1,15 +1,20 @@
 """Percorre todos os endpoints: um novo sem cobertura aqui faz falhar os testes."""
 
+import uuid
+
 import pytest
 from django.apps import apps
 from django.urls import get_resolver, reverse
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.models import User
 from config.api import router
-from training.models import Exercise, PlannedExercise, Program, TrainingDay
+from training.models import Exercise, PlannedExercise, Program, Session, SetLog, TrainingDay
 
 PUBLIC = {"csrf", "register", "login"}
+# Fora do router: `me`, `export` e `logout` só tocam no próprio; `sync` está em test_sync.py.
+OTHER_ROUTES = {"me", "export", "logout", "sync"}
 # Conteúdo público só de leitura: test_programs.py prova que não expõe programas de atletas.
 PUBLIC_VIEWSETS = {"template"}
 
@@ -31,6 +36,24 @@ def make_program(owner, name="Plano"):
         rep_max=12,
     )
     return program
+
+
+def make_set(user, exercise):
+    now = timezone.now()
+    stamps = {"client_updated_at": now, "updated_at": now}
+    session = Session.objects.create(
+        id=uuid.uuid4(), user=user, name="Pull", date=now.date(), started_at=now, **stamps
+    )
+    return SetLog.objects.create(
+        id=uuid.uuid4(),
+        session=session,
+        exercise=exercise,
+        set_number=1,
+        load_kg=40,
+        reps=10,
+        performed_at=now,
+        **stamps,
+    )
 
 
 # basename -> (cria um objeto do dono, dados válidos para escrever)
@@ -58,6 +81,9 @@ def api_routes():
 
 def test_every_viewset_is_covered():
     assert {basename for _, _, basename in router.registry} - PUBLIC_VIEWSETS == set(OWNED)
+    viewset_routes = {f"{basename}-" for _, _, basename in router.registry}
+    others = {n for n, _ in api_routes() if not n.startswith(tuple(viewset_routes))}
+    assert others == PUBLIC | OTHER_ROUTES
 
 
 @pytest.mark.parametrize(("name", "has_id"), api_routes())
@@ -103,10 +129,13 @@ def test_every_owned_model_is_exported_and_deleted_with_the_account(ana, client_
     owned_models = [m for m in apps.get_models() if hasattr(m, "OWNER_PATH")]
     assert owned_models
     for model in owned_models:
-        assert f"{model._meta.model_name}s" in exported
+        key = {"setlog": "sets"}.get(model._meta.model_name, f"{model._meta.model_name}s")
+        assert key in exported
 
     for make, _ in OWNED.values():
         make(ana)
+    make_set(ana, make_exercise(ana, "Só meu"))
+    assert all(model.objects.owned_by(ana).exists() for model in owned_models)
     User.objects.get(pk=ana.pk).delete()
     for model in owned_models:
         assert not model.objects.filter(**{f"{model.OWNER_PATH}__isnull": False}).exists()

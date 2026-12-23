@@ -223,3 +223,76 @@ class PlannedExercise(models.Model):
 
     def __str__(self):
         return str(self.exercise)
+
+
+class SyncedModel(models.Model):
+    """Criado offline: o id vem do cliente e apagar é marcar, para outros dispositivos saberem."""
+
+    id = models.UUIDField(primary_key=True)
+    client_updated_at = models.DateTimeField("alterado no cliente em")
+    updated_at = models.DateTimeField("recebido em")
+    deleted_at = models.DateTimeField("apagado em", null=True, blank=True)
+
+    objects = OwnedQuerySet.as_manager()
+
+    class Meta:
+        abstract = True
+
+
+class Session(SyncedModel):
+    OWNER_PATH = "user"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="training_sessions"
+    )
+    training_day = models.ForeignKey(
+        TrainingDay, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    # Cópia do nome do dia: o histórico sobrevive a mudanças no programa.
+    name = models.CharField("nome", max_length=50)
+    date = models.DateField("data")
+    started_at = models.DateTimeField("início")
+    ended_at = models.DateTimeField("fim", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "sessão"
+        verbose_name_plural = "sessões"
+        ordering = ["started_at", "id"]
+        indexes = [models.Index(fields=["user", "updated_at"], name="session_user_updated")]
+
+    def __str__(self):
+        return f"{self.name} · {self.date}"
+
+
+class SetLog(SyncedModel):
+    OWNER_PATH = "session__user"
+
+    session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name="sets")
+    exercise = models.ForeignKey(Exercise, on_delete=models.RESTRICT, related_name="+")
+    # Sem constraint de unicidade: dois dispositivos offline podem criar ambos a "série 3".
+    set_number = models.PositiveSmallIntegerField(
+        "nº da série", validators=[MinValueValidator(1), MaxValueValidator(100)]
+    )
+    load_kg = models.DecimalField(
+        "carga (kg)", max_digits=6, decimal_places=2, validators=[MinValueValidator(Decimal(0))]
+    )
+    reps = models.PositiveSmallIntegerField("reps", validators=[MaxValueValidator(1000)])
+    rir = models.PositiveSmallIntegerField(
+        "RIR", null=True, blank=True, validators=[MaxValueValidator(10)]
+    )
+    is_warmup = models.BooleanField("aquecimento", default=False)
+    performed_at = models.DateTimeField("feita em")
+
+    class Meta:
+        verbose_name = "série"
+        verbose_name_plural = "séries"
+        ordering = ["performed_at", "id"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(load_kg__gte=0), name="set_log_load"),
+            models.CheckConstraint(
+                condition=models.Q(rir__isnull=True) | models.Q(rir__lte=10), name="set_log_rir"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.exercise} {self.load_kg} kg × {self.reps}"
