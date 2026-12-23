@@ -1,0 +1,138 @@
+# CLAUDE.md — App de treino e nutrição
+
+> Ficheiro de contexto do projeto. Lê-o por inteiro antes de qualquer tarefa.
+> Idioma: português (variante europeia/angolana) na UI, nos commits e na documentação. Código, nomes de modelos e de variáveis em inglês.
+
+## 0. Estado atual
+
+- Fase 1 aprovada. Passo 1 (monorepo, lint e testes) feito; falta: 2 auth e permissões, 3 catálogo e programas, 4 sessões e `sync/`, 5 base do frontend e sincronização, 6 registo do treino e Hoje, 7 restantes ecrãs, 8 PWA e publicação.
+- Não correr `migrate` antes de existir o `User` próprio (passo 2): o Django não permite trocá-lo facilmente depois.
+
+**Desvios aprovados no plano da fase 1** (prevalecem sobre as secções 5 e 7):
+- `ProgramTemplate` não é um modelo: é um `Program` com `owner = null`.
+- `PlannedExercise` tem também `rest_seconds` e `target_rir_last`.
+- `Session` e `SetLog` têm também `client_updated_at` e `deleted_at` (apagar é marcar).
+- Inputs do ecrã de registo com 44 px (o mockup tem 40).
+- Na fase 1, o cartão de sugestão mostra só a última sessão.
+- Auth: sessão + CSRF, com o frontend servido no mesmo domínio.
+
+### Comandos
+
+Preparação, a partir da raiz (o `python` do terminal pode ser o do MSYS2, que não serve; usar `py -3.13`):
+
+```powershell
+docker compose up -d --wait
+py -3.13 -m venv backend/.venv
+backend/.venv/Scripts/python -m pip install -r backend/requirements-dev.txt
+npm --prefix frontend install
+```
+
+| | Backend (em `backend/`) | Frontend (em `frontend/`) |
+|---|---|---|
+| Servidor | `.venv/Scripts/python manage.py runserver` | `npm run dev` |
+| Testes | `.venv/Scripts/python -m pytest` | `npm test` |
+| Lint | `.venv/Scripts/python -m ruff check .` | `npm run lint` |
+| Formatação | `.venv/Scripts/python -m ruff format .` | — |
+| Build | — | `npm run build` (inclui tipos) |
+
+O PostgreSQL usa a porta 5433. `config.settings` é produção e exige variáveis de ambiente; `config.settings_dev` é desenvolvimento e testes.
+
+## 1. O produto
+
+Web app (PWA) para atletas de musculação registarem e gerirem o treino, a progressão de cargas, as métricas corporais e as metas nutricionais. É **multi-utilizador** desde o início.
+
+O primeiro utilizador é o próprio fundador, em preparação para a sua primeira competição de Classic Physique (2027). Por isso, todas as funcionalidades do MVP têm de ser úteis no ginásio desde a fase 1.
+
+## 2. Âmbito
+
+### MVP (por fases, nesta ordem)
+
+| Fase | Âmbito |
+|---|---|
+| 1 | Auth + perfis + roles; catálogo de exercícios; programas e templates (clonar, editar); registo de séries no ginásio com funcionamento **offline** (PWA) |
+| 2 | Estratégias de progressão (3 métodos) + sugestão do dia + alerta de estagnação + histórico por exercício + 1RM estimado |
+| 3 | Métricas corporais (peso, medidas, fotos) + média móvel de 7 dias + gráficos |
+| 4 | Fases (construção / definição / manutenção) + calorias e proteína adaptativas |
+
+### Fora do MVP (não implementar, mas não bloquear no modelo de dados)
+
+- **v2:** área do personal trainer (acesso aos dados dos alunos através de grants, painel de alunos, subscrição) + assistente de IA em texto (Claude Haiku por defeito, Sonnet para tarefas complexas).
+- **v3:** marketplace de personais + IA com imagem (estimativa nutricional por foto) e vídeo (análise de execução com estimação de pose + LLM).
+
+## 3. Stack
+
+- **Backend:** Python, Django, Django REST Framework, PostgreSQL.
+- **Frontend:** React + Tailwind, PWA (service worker, IndexedDB para a fila offline).
+- **Auth:** JWT (SimpleJWT) ou sessão + CSRF se o frontend for servido no mesmo domínio. Decide e justifica no plano da fase 1.
+- **Fuso horário por defeito:** `Africa/Luanda`. **Unidades:** kg e cm. **Formato numérico na UI:** vírgula decimal (47,5).
+
+## 4. Decisões de arquitetura (não mudar sem discutir)
+
+1. **Isolamento de dados por utilizador.** Todos os dados pertencem a um `user`. A filtragem por dono é feita num ViewSet/queryset base comum, nunca endpoint a endpoint. Testes obrigatórios que provem que um utilizador não lê nem escreve dados de outro.
+2. **Roles no modelo desde já:** `athlete`, `trainer`, `admin`. Só `athlete` e `admin` têm funcionalidades no MVP.
+3. **Partilha futura via `AccessGrant`** (atleta → trainer, âmbito, `granted_at`, `revoked_at`). Os dados nunca são copiados; o acesso é concedido e revogado. Não implementar no MVP, mas as permissões têm de ser escritas de forma a encaixar isto sem reescrita.
+4. **Progressão como Strategy pattern.** Cada método é uma classe com a interface `suggest_next(history, params) -> Suggestion`. Os parâmetros ficam em JSON no `PlannedExercise`. Adicionar um método = nova classe registada, sem migração.
+5. **Estilo de programa ≠ método de progressão.** "Alto volume" / "baixo volume" são templates (número de séries, divisão); a progressão é escolhida por exercício.
+6. **Offline-first no registo de séries.** O cliente gera UUIDs para `Session` e `SetLog`; o servidor faz upsert idempotente por UUID. Conflitos: o último a escrever ganha, por série.
+7. **Dados de saúde e de corpo são sensíveis** (Lei n.º 22/11, de Proteção de Dados Pessoais, Angola): consentimento explícito no registo, exportação e eliminação de conta.
+
+## 5. Modelo de dados (ponto de partida)
+
+- `User` (+ `Profile`: sexo, data de nascimento, altura, role, nível de atividade)
+- `Exercise`: nome, grupo muscular primário, secundários, equipamento, `owner` (null = catálogo global)
+- `Program` → `TrainingDay` (dia da semana, nome, ordem) → `PlannedExercise` (exercício, ordem, séries, `rep_min`, `rep_max`, `target_rir`, `progression_strategy`, `progression_params` JSON, incremento de carga)
+- `ProgramTemplate`: programas públicos clonáveis
+- `Session` (UUID, data, `TrainingDay`, início, fim) → `SetLog` (UUID, exercício, nº da série, carga, reps, RIR, `is_warmup`)
+- `BodyMetric`: data, peso, cintura, peito, braço, coxa, ombros, fotos opcionais
+- `Phase`: tipo, início, fim, ritmo alvo
+- `NutritionTarget`: kcal, proteína, hidratos, gordura por fase/semana, com histórico de ajustes e o motivo de cada um
+
+## 6. Regras de domínio
+
+**Séries de aquecimento** (`is_warmup=True`) são registadas, mas ignoradas pelo motor de progressão, pelo volume e pelo 1RM.
+
+**Dupla progressão** (por defeito):
+- Carga fixa em todas as séries de trabalho.
+- Quando TODAS as séries atingem `rep_max` com RIR ≤ `target_rir`, sugerir carga + incremento na sessão seguinte.
+- Se alguma série ficar abaixo de `rep_min`, sugerir reduzir a carga.
+- Se o incremento disponível for grande demais, permitir passar 1–2 reps acima de `rep_max` antes de subir.
+
+**Progressão linear:** + incremento fixo por sessão enquanto todas as séries forem completadas; 2 falhas seguidas → reduzir ~10%.
+
+**Top set + back-off:** uma série pesada até RIR alvo; as séries seguintes a −10–15% da carga. Progride a top set por dupla progressão.
+
+**Estagnação:** as reps de um exercício (à mesma carga) descem em 2 sessões seguidas → alerta. Não sugerir mais volume automaticamente.
+
+**1RM estimado (Epley):** `carga × (1 + reps / 30)`, a partir da melhor série de trabalho da sessão. Ignorar séries com mais de 12 reps.
+
+**Volume semanal:** séries de trabalho diretas por grupo muscular primário.
+
+**Peso corporal:** usar sempre a média móvel de 7 dias para decisões, nunca a pesagem isolada. O IMC é mostrado como informação, nunca usado para decidir.
+
+**Calorias:**
+- Ponto de partida: Mifflin-St Jeor × fator de atividade, + ou − conforme a fase.
+- A cada 2 semanas, comparar a tendência real do peso com o alvo da fase (construção: +0,25 a +0,4 kg/sem; definição: −0,5% a −1% do peso/sem) e propor ±150 kcal. O utilizador aceita ou rejeita o ajuste.
+- Proteína: 1,6–2,2 g/kg (por defeito 1,8 g/kg).
+
+## 7. Design
+
+O mockup de referência está em: https://claude.ai/artifact/7SYMBm7JGwdssajTegD6Bi (painel + ecrã de registo no telemóvel).
+
+- Tema escuro. Fundo `#111315`, superfícies `#1A1D21`, contornos `#2A2E34`, texto `#EDEDEA`, texto secundário `#9BA1A8`.
+- Acento único laranja `#FF6A2B` (ações principais, recordes, grupos prioritários). Azul `#7FB2FF` para alvos e referências. Verde `#7FD69B` só para progresso positivo.
+- Tipografia: **Barlow Condensed** para números e títulos (algarismos tabulares), **Inter** para o resto.
+- Proibido: gradientes decorativos, cartões com borda colorida à esquerda, emojis, ícones genéricos de templates. **A interface não pode parecer gerada por IA.**
+- O ecrã de registo é pensado para uma mão, no ginásio: alvos de toque ≥ 44 px, teclado numérico, sem passos desnecessários.
+- Acessibilidade: contraste ≥ 4,5:1, elementos interativos reais (`button`, `input` + `label`).
+
+## 8. Forma de trabalhar
+
+1. **Nenhum código antes de um plano aprovado.** Para cada fase: apresenta o plano (modelos, endpoints, permissões, ecrãs, testes) e espera aprovação ("Bora!" = aprovado).
+2. Justifica cada decisão que não esteja neste ficheiro. Se discordares de algo aqui, diz porquê antes de implementar.
+3. Testes: permissões e isolamento de dados, cada estratégia de progressão, cálculo de 1RM e de calorias, sincronização offline (idempotência).
+4. Commits pequenos, mensagens em português.
+5. **Modelos recomendados:** Claude Opus 5.6 para o modelo de dados, as permissões, o motor de progressão, as calorias adaptativas e a sincronização offline. Claude Sonnet 5.6 para endpoints e componentes. Claude Haiku 5.5 para boilerplate, seeds e estilos.
+
+## 9. Primeira tarefa
+
+Apresentar o plano detalhado da **fase 1**: estrutura do monorepo, modelos Django com campos e constraints, endpoints DRF, estratégia de auth, permissões base, estratégia offline do registo de séries, ecrãs React e plano de testes. Sem código até à aprovação.
