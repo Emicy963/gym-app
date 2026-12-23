@@ -5,8 +5,10 @@
 
 ## 0. Estado atual
 
-- Fase 1 aprovada. Feito: 1 monorepo; 2 auth, perfis e base de permissões; 3 catálogo, programas, templates e clone. Falta: 4 sessões e `sync/`, 5 base do frontend e sincronização, 6 registo do treino e Hoje, 7 restantes ecrãs, 8 PWA e publicação.
+- Fase 1 aprovada. Feito: 1 monorepo; 2 auth, perfis e base de permissões; 3 catálogo, programas, templates e clone; 4 sessões e `sync/`. Falta: 5 base do frontend e sincronização, 6 registo do treino e Hoje, 7 restantes ecrãs, 8 PWA e publicação.
 - Filtragem por dono em `backend/core/ownership.py`: cada modelo com dono define `OWNER_PATH`. Um modelo ou endpoint novo tem de entrar em `me/export/` e em `OWNED` (`tests/test_isolation.py`), senão os testes falham.
+- Sincronização: protocolo descrito em `backend/training/sync.py`. O cliente tem de fazer crescer sempre o `client_updated_at` de cada item.
+- `DELETE` de um exercício arquiva-o sempre: outro dispositivo pode ter séries dele por enviar.
 
 **Desvios aprovados no plano da fase 1** (prevalecem sobre as secções 5 e 7):
 - `ProgramTemplate` não é um modelo: é um `Program` com `owner = null`.
