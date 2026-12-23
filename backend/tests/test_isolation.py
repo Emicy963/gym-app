@@ -7,13 +7,30 @@ from rest_framework.test import APIClient
 
 from accounts.models import User
 from config.api import router
-from training.models import Exercise
+from training.models import Exercise, PlannedExercise, Program, TrainingDay
 
 PUBLIC = {"csrf", "register", "login"}
+# Conteúdo público só de leitura: test_programs.py prova que não expõe programas de atletas.
+PUBLIC_VIEWSETS = {"template"}
 
 
 def make_exercise(owner, name="Remada"):
     return Exercise.objects.create(owner=owner, name=name, primary_muscle="back", equipment="cable")
+
+
+def make_program(owner, name="Plano"):
+    program = Program.objects.create(owner=owner, name=name)
+    day = TrainingDay.objects.create(program=program, name="Pull", order=0)
+    # Com um exercício próprio, para provar que o RESTRICT não impede eliminar a conta.
+    PlannedExercise.objects.create(
+        training_day=day,
+        order=0,
+        exercise=make_exercise(owner, name=f"Exercício de {name}"),
+        sets=3,
+        rep_min=8,
+        rep_max=12,
+    )
+    return program
 
 
 # basename -> (cria um objeto do dono, dados válidos para escrever)
@@ -22,6 +39,7 @@ OWNED = {
         make_exercise,
         {"name": "Novo", "primary_muscle": "chest", "equipment": "barbell"},
     ),
+    "program": (make_program, {"name": "Novo", "days": []}),
 }
 
 
@@ -39,7 +57,7 @@ def api_routes():
 
 
 def test_every_viewset_is_covered():
-    assert {basename for _, _, basename in router.registry} == set(OWNED)
+    assert {basename for _, _, basename in router.registry} - PUBLIC_VIEWSETS == set(OWNED)
 
 
 @pytest.mark.parametrize(("name", "has_id"), api_routes())
@@ -63,7 +81,7 @@ def test_other_users_rows_do_not_exist(ana, rui, client_for, basename):
     assert theirs.pk not in [row["id"] for row in listed]
     assert client.get(detail).status_code == 404
     assert client.put(detail, payload, format="json").status_code == 404
-    assert client.patch(detail, payload, format="json").status_code == 404
+    assert client.patch(detail, payload, format="json").status_code in (404, 405)
     assert client.delete(detail).status_code == 404
     assert type(theirs).objects.filter(pk=theirs.pk).values().get() == before
 

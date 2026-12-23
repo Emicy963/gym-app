@@ -1,9 +1,12 @@
+from decimal import Decimal
+
 from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models.functions import Lower
 
-from core.ownership import CatalogQuerySet
+from core.ownership import CatalogQuerySet, OwnedQuerySet
 
 
 class Muscle(models.TextChoices):
@@ -73,3 +76,150 @@ class Exercise(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class Program(models.Model):
+    """Sem dono, é um template público: só se lê e clona em `templates/`."""
+
+    OWNER_PATH = "owner"
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="programs",
+        verbose_name="dono",
+    )
+    name = models.CharField("nome", max_length=100)
+    description = models.TextField("descrição", max_length=1000, blank=True)
+    is_active = models.BooleanField("ativo", default=False)
+
+    objects = OwnedQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "programa"
+        verbose_name_plural = "programas"
+        ordering = ["-is_active", "name", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                "owner", condition=models.Q(is_active=True), name="program_one_active_per_owner"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(owner__isnull=False) | models.Q(is_active=False),
+                name="program_template_never_active",
+            ),
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class TrainingDay(models.Model):
+    class Weekday(models.IntegerChoices):
+        MONDAY = 0, "Segunda"
+        TUESDAY = 1, "Terça"
+        WEDNESDAY = 2, "Quarta"
+        THURSDAY = 3, "Quinta"
+        FRIDAY = 4, "Sexta"
+        SATURDAY = 5, "Sábado"
+        SUNDAY = 6, "Domingo"
+
+    program = models.ForeignKey(Program, on_delete=models.CASCADE, related_name="days")
+    weekday = models.PositiveSmallIntegerField(
+        "dia da semana", choices=Weekday, null=True, blank=True
+    )
+    name = models.CharField("nome", max_length=50)
+    order = models.PositiveSmallIntegerField("ordem")
+
+    class Meta:
+        verbose_name = "dia de treino"
+        verbose_name_plural = "dias de treino"
+        ordering = ["order"]
+        constraints = [
+            # Adiada até ao commit, para se poder trocar a ordem de dois dias.
+            models.UniqueConstraint(
+                fields=["program", "order"],
+                name="training_day_unique_order",
+                deferrable=models.Deferrable.DEFERRED,
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.program} · {self.name}"
+
+
+# Validadas no serializer e não com `choices`: um método novo não exige migração.
+PROGRESSION_STRATEGIES = ("double", "linear", "top_set")
+
+
+class PlannedExercise(models.Model):
+    training_day = models.ForeignKey(
+        TrainingDay, on_delete=models.CASCADE, related_name="exercises"
+    )
+    # RESTRICT protege o plano, mas deixa eliminar a conta inteira (PROTECT não deixaria).
+    exercise = models.ForeignKey(
+        Exercise, on_delete=models.RESTRICT, related_name="+", verbose_name="exercício"
+    )
+    order = models.PositiveSmallIntegerField("ordem")
+    sets = models.PositiveSmallIntegerField(
+        "séries", validators=[MinValueValidator(1), MaxValueValidator(20)]
+    )
+    rep_min = models.PositiveSmallIntegerField(
+        "reps mínimas", validators=[MinValueValidator(1), MaxValueValidator(100)]
+    )
+    rep_max = models.PositiveSmallIntegerField(
+        "reps máximas", validators=[MinValueValidator(1), MaxValueValidator(100)]
+    )
+    target_rir = models.PositiveSmallIntegerField(
+        "RIR alvo", default=2, validators=[MaxValueValidator(10)]
+    )
+    target_rir_last = models.PositiveSmallIntegerField(
+        "RIR alvo na última série",
+        null=True,
+        blank=True,
+        validators=[MaxValueValidator(10)],
+        help_text="Vazio = igual às outras séries.",
+    )
+    rest_seconds = models.PositiveSmallIntegerField(
+        "descanso (s)", default=120, validators=[MaxValueValidator(900)]
+    )
+    load_increment = models.DecimalField(
+        "incremento de carga (kg)",
+        max_digits=4,
+        decimal_places=2,
+        default=Decimal("2.5"),
+        validators=[MinValueValidator(Decimal("0.25"))],
+    )
+    progression_strategy = models.CharField("método de progressão", max_length=30, default="double")
+    progression_params = models.JSONField("parâmetros", default=dict, blank=True)
+
+    class Meta:
+        verbose_name = "exercício planeado"
+        verbose_name_plural = "exercícios planeados"
+        ordering = ["order"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["training_day", "order"],
+                name="planned_exercise_unique_order",
+                deferrable=models.Deferrable.DEFERRED,
+            ),
+            models.CheckConstraint(
+                condition=models.Q(rep_min__gte=1, rep_max__gte=models.F("rep_min")),
+                name="planned_exercise_rep_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(sets__gte=1), name="planned_exercise_has_sets"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(target_rir__lte=10)
+                & (models.Q(target_rir_last__isnull=True) | models.Q(target_rir_last__lte=10)),
+                name="planned_exercise_rir_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(load_increment__gt=0), name="planned_exercise_increment"
+            ),
+        ]
+
+    def __str__(self):
+        return str(self.exercise)

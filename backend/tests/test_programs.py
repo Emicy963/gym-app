@@ -1,0 +1,179 @@
+import pytest
+from django.core.management import call_command
+from django.db import IntegrityError, transaction
+from django.urls import reverse
+
+from training.models import Exercise, PlannedExercise, Program, TrainingDay
+
+from .test_isolation import make_exercise, make_program
+
+LIST = "/api/v1/programs/"
+
+
+@pytest.fixture
+def client(ana, client_for):
+    return client_for(ana)
+
+
+@pytest.fixture
+def exercise(db):
+    return make_exercise(None)
+
+
+def planned(exercise, /, **changes):
+    return {"exercise": exercise.pk, "sets": 3, "rep_min": 8, "rep_max": 12, **changes}
+
+
+def day(name, *exercises, **changes):
+    return {"name": name, "exercises": list(exercises), **changes}
+
+
+def save(client, *days, url=LIST):
+    method = client.post if url == LIST else client.put
+    return method(url, {"name": "Plano", "days": list(days)}, format="json")
+
+
+def test_create_returns_whole_tree_in_order(client, exercise):
+    response = save(
+        client,
+        day("Push", weekday=0),
+        day("Pull", planned(exercise, target_rir_last=1), planned(exercise, sets=5), weekday=3),
+    )
+    assert response.status_code == 201
+    program = client.get(f"{LIST}{response.json()['id']}/").json()
+    assert [d["name"] for d in program["days"]] == ["Push", "Pull"]
+    first, second = program["days"][1]["exercises"]
+    assert (first["target_rir"], first["target_rir_last"], first["rest_seconds"]) == (2, 1, 120)
+    assert first["progression_strategy"] == "double"
+    assert second["sets"] == 5
+
+
+def test_update_reorders_and_keeps_day_ids(client, exercise):
+    program = save(client, day("A", planned(exercise)), day("B"), day("C")).json()
+    a, b, c = program["days"]
+    response = save(client, c, {**a, "name": "A2"}, day("Novo"), url=f"{LIST}{program['id']}/")
+    assert response.status_code == 200
+    days = response.json()["days"]
+    assert [d["name"] for d in days] == ["C", "A2", "Novo"]
+    assert [days[0]["id"], days[1]["id"]] == [c["id"], a["id"]]
+    assert len(days[1]["exercises"]) == 1
+    assert not TrainingDay.objects.filter(pk=b["id"]).exists()
+
+
+def test_failed_update_changes_nothing(client, exercise):
+    program = save(client, day("A", planned(exercise))).json()
+    bad = day("B", planned(exercise, rep_min=12, rep_max=8))
+    assert save(client, bad, url=f"{LIST}{program['id']}/").status_code == 400
+    assert client.get(f"{LIST}{program['id']}/").json() == program
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"sets": 0},
+        {"rep_min": 0},
+        {"rep_min": 12, "rep_max": 8},
+        {"target_rir": 11},
+        {"load_increment": "0"},
+        {"progression_strategy": "magia"},
+        {"exercise": 999999},
+    ],
+)
+def test_rejects_invalid_planned_exercise(client, exercise, changes):
+    assert save(client, day("A", planned(exercise, **changes))).status_code == 400
+    assert not Program.objects.exists()
+
+
+def test_cannot_reference_another_users_exercise_or_day(client, rui, exercise):
+    private = make_exercise(rui, name="Privado")
+    assert save(client, day("A", planned(private))).status_code == 400
+
+    foreign_day = make_program(rui).days.get()
+    mine = save(client, day("A")).json()
+    stolen = day("Roubado", id=foreign_day.pk)
+    assert save(client, stolen).status_code == 400
+    assert save(client, stolen, url=f"{LIST}{mine['id']}/").status_code == 400
+    foreign_day.refresh_from_db()
+    assert foreign_day.name == "Pull"
+
+
+def test_only_one_active_program_per_user(client, ana, rui):
+    theirs = make_program(rui)
+    Program.objects.filter(pk=theirs.pk).update(is_active=True)
+    first, second = make_program(ana, "Um"), make_program(ana, "Dois")
+    for program in (first, second, second):
+        response = client.post(reverse("program-activate", args=[program.pk]))
+        assert response.json()["is_active"] is True
+    assert list(Program.objects.owned_by(ana).filter(is_active=True)) == [second]
+    theirs.refresh_from_db()
+    assert theirs.is_active
+    assert client.post(reverse("program-activate", args=[theirs.pk])).status_code == 404
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Program.objects.filter(pk=first.pk).update(is_active=True)
+
+
+def test_is_active_is_not_writable_directly(client):
+    data = {"name": "Plano", "is_active": True, "days": []}
+    assert client.post(LIST, data, format="json").json()["is_active"] is False
+
+
+def test_clone_is_independent_from_template(client, ana):
+    template = make_program(None, "Modelo")
+    PlannedExercise.objects.update(rest_seconds=150, target_rir_last=0)
+    response = client.post(reverse("template-clone", args=[template.pk]))
+    assert response.status_code == 201
+    clone = response.json()
+    source = client.get(reverse("template-detail", args=[template.pk])).json()
+    assert clone["days"][0]["exercises"] == source["days"][0]["exercises"]
+    assert clone["days"][0]["id"] != source["days"][0]["id"]
+
+    assert save(client, url=f"{LIST}{clone['id']}/").status_code == 200
+    assert client.get(reverse("template-detail", args=[template.pk])).json() == source
+    assert Program.objects.owned_by(ana).count() == 1
+
+
+def test_templates_never_expose_athletes_programs(client, ana, rui):
+    template = make_program(None, "Modelo")
+    listed = client.get(reverse("template-list")).json()
+    assert [p["id"] for p in listed] == [template.pk]
+    for program in (make_program(ana), make_program(rui)):
+        assert client.get(reverse("template-detail", args=[program.pk])).status_code == 404
+        assert client.post(reverse("template-clone", args=[program.pk])).status_code == 404
+    assert client.put(reverse("template-detail", args=[template.pk]), {}).status_code == 405
+    assert client.delete(f"{LIST}{template.pk}/").status_code == 404
+
+
+def test_used_exercise_is_archived_and_unused_is_deleted(client, ana):
+    used, unused = make_exercise(ana, "Usado"), make_exercise(ana, "Livre")
+    save(client, day("A", planned(used)))
+    for exercise in (used, unused):
+        assert client.delete(reverse("exercise-detail", args=[exercise.pk])).status_code == 204
+    assert list(Exercise.objects.values_list("name", "is_archived")) == [("Usado", True)]
+
+
+def test_admin_shows_templates_but_not_athletes_data(admin_client, ana):
+    template, private = make_program(None, "Modelo"), make_program(ana, "Privado")
+    for name in ("program", "trainingday", "exercise"):
+        page = admin_client.get(reverse(f"admin:training_{name}_changelist")).content.decode()
+        assert "Modelo" in page
+        assert "Privado" not in page
+    change = "admin:training_program_change"
+    assert admin_client.get(reverse(change, args=[template.pk])).status_code == 200
+    assert admin_client.get(reverse(change, args=[private.pk])).status_code == 302
+    day_url = reverse("admin:training_trainingday_change", args=[template.days.get().pk])
+    page = admin_client.get(day_url).content.decode()
+    assert "Exercício de Modelo" in page
+    assert "Exercício de Privado" not in page
+
+
+def test_seed_is_complete_and_repeatable(db):
+    call_command("seed")
+    Exercise.objects.filter(name="Hip thrust").update(is_archived=True)
+    before = [m.objects.count() for m in (Exercise, Program, PlannedExercise)]
+    call_command("seed")
+    assert before == [m.objects.count() for m in (Exercise, Program, PlannedExercise)]
+    assert Exercise.objects.get(name="Hip thrust").is_archived
+    assert Exercise.objects.count() >= 60
+    assert Program.objects.filter(owner=None).count() == 2
+    for item in PlannedExercise.objects.all():
+        item.full_clean()

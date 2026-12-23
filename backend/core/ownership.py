@@ -1,6 +1,7 @@
 """Único ponto de filtragem por dono. O AccessGrant da v2 entra em `visible_to`."""
 
 from django.db import models
+from rest_framework import serializers
 from rest_framework.permissions import SAFE_METHODS
 from rest_framework.viewsets import ModelViewSet
 
@@ -31,3 +32,10 @@ class OwnedViewSet(ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(**{serializer.Meta.model.OWNER_PATH: self.request.user})
+
+
+class VisiblePrimaryKeyRelatedField(serializers.PrimaryKeyRelatedField):
+    """Só aceita referências a objetos que o utilizador pode ver."""
+
+    def get_queryset(self):
+        return super().get_queryset().visible_to(self.context["request"].user)
