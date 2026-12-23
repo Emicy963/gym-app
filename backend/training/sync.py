@@ -15,6 +15,7 @@ se o relógio do telemóvel recuar, uma correção pareceria mais antiga do que 
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
+from rest_framework.exceptions import NotAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -71,6 +72,12 @@ class PullSerializer(serializers.Serializer):
 
 
 class SyncView(APIView):
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        # Se outra janela mudou de conta, o cookie já não é do dono dos dados locais.
+        if request.headers.get("X-User-Id", str(request.user.pk)) != str(request.user.pk):
+            raise NotAuthenticated("A sessão é de outra conta.")
+
     def lock_user(self):
         """Põe em fila os pedidos do mesmo utilizador e devolve a hora já dentro da fila.
 

@@ -216,6 +216,15 @@ def test_cannot_touch_or_see_another_users_data(client, ana, rui, client_for, ex
     assert len(pull(client_for(rui))["sets"]) == 1
 
 
+def test_refuses_local_data_from_another_account(client, ana, rui):
+    batch = {"sessions": [session_item()]}
+    wrong = client.post(URL, batch, format="json", HTTP_X_USER_ID=str(rui.pk))
+    assert wrong.status_code == 401
+    assert not Session.objects.exists()
+    right = client.post(URL, batch, format="json", HTTP_X_USER_ID=str(ana.pk))
+    assert right.status_code == 200
+
+
 def test_missing_or_foreign_training_day_keeps_the_workout(client, ana, rui):
     mine, foreign = make_program(ana).days.get(), make_program(rui).days.get()
     sessions = [session_item(training_day=pk) for pk in (mine.pk, foreign.pk, 999999)]
