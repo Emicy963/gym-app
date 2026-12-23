@@ -1,0 +1,221 @@
+import 'fake-indexeddb/auto'
+
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+
+import { GymDb } from './db'
+import { addSession, addSet, deleteSession, deleteSet, nextTimestamp, updateSet } from './records'
+import { fromServer, pull, push, startSync, type SyncStatus } from './sync'
+
+type Item = Record<string, unknown> & { id: string; client_updated_at: string }
+
+/** Servidor em memória com as mesmas regras do backend. */
+class FakeServer {
+  sessions = new Map<string, Item>()
+  sets = new Map<string, Item>()
+  mode: 'ok' | 'offline' | 'expired' | 'down' = 'ok'
+  posts = 0
+  duringPost: () => Promise<unknown> = async () => undefined
+
+  fetch = async (url: string, init: RequestInit) => {
+    if (this.mode === 'offline') throw new TypeError('Failed to fetch')
+    if (this.mode === 'expired') return Response.json({}, { status: 401 })
+    if (this.mode === 'down') return new Response('Bad gateway', { status: 502 })
+    if (!url.includes('/sync/')) return Response.json([])
+    if (init.method === 'GET') {
+      return Response.json({
+        cursor: '2026-12-01T19:00:00+01:00',
+        sessions: [...this.sessions.values()],
+        sets: [...this.sets.values()],
+      })
+    }
+    this.posts++
+    const body = JSON.parse(init.body as string) as { sessions: Item[]; sets: Item[] }
+    await this.duringPost()
+    return Response.json({
+      sessions: body.sessions.map((item) => this.upsert(this.sessions, item)),
+      sets: body.sets.map((item) =>
+        this.sessions.has(item.session as string) && (item.reps as number) >= 0
+          ? this.upsert(this.sets, item)
+          : { id: item.id, status: 'rejected', errors: { reps: ['inválido'] } },
+      ),
+    })
+  }
+
+  upsert(table: Map<string, Item>, item: Item) {
+    const current = table.get(item.id)
+    if (current && Date.parse(current.client_updated_at) > Date.parse(item.client_updated_at))
+      return { id: item.id, status: 'stale', current }
+    table.set(item.id, item)
+    return { id: item.id, status: 'applied' }
+  }
+}
+
+let server: FakeServer
+let db: GymDb
+let userId = 0
+
+const SESSION = {
+  training_day: null,
+  name: 'Pull',
+  date: '2026-12-01',
+  started_at: '2026-12-01T18:00:00.000Z',
+  ended_at: null,
+}
+const SET = {
+  exercise: 1,
+  set_number: 1,
+  load_kg: 47.5,
+  reps: 10,
+  rir: 2,
+  is_warmup: false,
+  performed_at: '2026-12-01T18:05:00.000Z',
+}
+
+beforeEach(() => {
+  server = new FakeServer()
+  db = new GymDb(++userId)
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) => server.fetch(url, init))
+  vi.stubGlobal('window', new EventTarget())
+  vi.stubGlobal(
+    'document',
+    Object.assign(new EventTarget(), { cookie: 'csrftoken=abc', visibilityState: 'visible' }),
+  )
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+})
+
+afterEach(async () => {
+  vi.useRealTimers()
+  await db.delete()
+})
+
+async function workout() {
+  const session = await addSession(db, SESSION)
+  return { session, set: await addSet(db, { ...SET, session }) }
+}
+
+test('envia sessões e séries e deixa de as considerar por enviar', async () => {
+  const { session, set } = await workout()
+  expect(await db.countUnsynced()).toBe(2)
+  await push(db, userId)
+  expect(server.sessions.has(session) && server.sets.has(set)).toBe(true)
+  expect(await db.countUnsynced()).toBe(0)
+  expect(server.sets.get(set)).not.toHaveProperty('sync')
+})
+
+test('sem rede, nada se perde e o reenvio não duplica', async () => {
+  await workout()
+  server.mode = 'offline'
+  await expect(push(db, userId)).rejects.toThrow()
+  expect(await db.countUnsynced()).toBe(2)
+
+  // O servidor grava, mas a resposta perde-se.
+  server.mode = 'ok'
+  server.duringPost = async () => {
+    server.duringPost = async () => undefined
+    throw new TypeError('ligação perdida')
+  }
+  await expect(push(db, userId)).rejects.toThrow()
+  await push(db, userId)
+  expect(server.sets.size).toBe(1)
+  expect(await db.countUnsynced()).toBe(0)
+})
+
+test('uma alteração feita durante o envio não se perde', async () => {
+  const { set } = await workout()
+  server.duringPost = async () => {
+    server.duringPost = async () => undefined
+    await updateSet(db, set, { reps: 12 })
+  }
+  await push(db, userId)
+  expect(server.sets.get(set)?.reps).toBe(12)
+  expect((await db.sets.get(set))?.sync).toBe('synced')
+  expect(server.posts).toBe(2)
+})
+
+test('uma versão mais recente no servidor substitui a local', async () => {
+  const { set } = await workout()
+  await push(db, userId)
+  const remote = { ...server.sets.get(set)!, reps: 6, client_updated_at: '2999-01-01T00:00:00Z' }
+  server.sets.set(set, remote)
+  await updateSet(db, set, { reps: 12 })
+  await push(db, userId)
+  expect(await db.sets.get(set)).toMatchObject({ reps: 6, sync: 'synced' })
+})
+
+test('uma série recusada fica visível, não trava as outras e pode ser corrigida', async () => {
+  const { session, set } = await workout()
+  const bad = await addSet(db, { ...SET, session, reps: -1 })
+  await push(db, userId)
+  expect((await db.sets.get(set))?.sync).toBe('synced')
+  expect(await db.sets.get(bad)).toMatchObject({ sync: 'rejected', errors: { reps: ['inválido'] } })
+  expect(await db.countUnsynced()).toBe(1)
+  await updateSet(db, bad, { reps: 8 })
+  await push(db, userId)
+  expect(await db.countUnsynced()).toBe(0)
+})
+
+test('receber nunca substitui o que está por enviar ou foi recusado', async () => {
+  const { session, set } = await workout()
+  await push(db, userId)
+  await updateSet(db, set, { reps: 12 })
+  await pull(db, userId)
+  expect((await db.sets.get(set))?.reps).toBe(12)
+
+  server.sessions.set('outra', { ...server.sessions.get(session)!, id: 'outra' })
+  await pull(db, userId)
+  expect((await db.sessions.get('outra'))?.sync).toBe('synced')
+  expect((await db.meta.get('cursor'))?.value).toBe('2026-12-01T19:00:00+01:00')
+})
+
+test('normaliza fuso e carga vindos do servidor', () => {
+  const row = fromServer({ performed_at: '2026-12-01T19:05:00+01:00', load_kg: '47.50' })
+  expect(row).toMatchObject({ performed_at: '2026-12-01T18:05:00.000Z', load_kg: 47.5 })
+})
+
+test('apagar é marcar, e apagar a sessão apaga as suas séries', async () => {
+  const { session, set } = await workout()
+  await deleteSet(db, set)
+  const other = await addSet(db, { ...SET, session })
+  await deleteSession(db, session)
+  await push(db, userId)
+  expect(server.sessions.get(session)?.deleted_at).toBeTruthy()
+  expect(server.sets.get(set)?.deleted_at).toBeTruthy()
+  expect(server.sets.get(other)?.deleted_at).toBeTruthy()
+})
+
+test('o carimbo cresce mesmo que o relógio recue', () => {
+  expect(nextTimestamp('2999-01-01T00:00:00.000Z')).toBe('2999-01-01T00:00:00.001Z')
+})
+
+test('mais de 500 itens seguem em vários lotes', async () => {
+  const session = await addSession(db, SESSION)
+  await Promise.all(Array.from({ length: 600 }, () => addSet(db, { ...SET, session })))
+  await push(db, userId)
+  expect(server.posts).toBe(2)
+  expect(server.sets.size).toBe(600)
+})
+
+test('startSync envia sozinho, avisa da sessão expirada e recupera ao voltar a rede', async () => {
+  let status: SyncStatus = 'idle'
+  const sync = startSync(db, userId, (next) => (status = next))
+  try {
+    await vi.waitFor(() => expect(status).toBe('idle'))
+    await workout()
+    await vi.waitFor(async () => expect(await db.countUnsynced()).toBe(0))
+
+    server.mode = 'expired'
+    await workout()
+    await vi.waitFor(() => expect(status).toBe('expired'))
+    expect(await db.countUnsynced()).toBe(2)
+
+    server.mode = 'down'
+    void sync.syncNow()
+    await vi.waitFor(() => expect(status).toBe('offline'))
+    server.mode = 'ok'
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(async () => expect(await db.countUnsynced()).toBe(0))
+    expect(server.sets.size).toBe(2)
+  } finally {
+    sync.stop()
+  }
+})

@@ -1,0 +1,97 @@
+import Dexie, { type Table } from 'dexie'
+
+/** dirty = por enviar; rejected = o servidor recusou, com o motivo em `errors`. */
+export type SyncState = 'synced' | 'dirty' | 'rejected'
+
+interface Synced {
+  id: string
+  client_updated_at: string
+  deleted_at: string | null
+  sync: SyncState
+  errors?: unknown
+}
+
+export interface Session extends Synced {
+  training_day: number | null
+  name: string
+  date: string
+  started_at: string
+  ended_at: string | null
+}
+
+export interface SetLog extends Synced {
+  session: string
+  exercise: number
+  set_number: number
+  load_kg: number
+  reps: number
+  rir: number | null
+  is_warmup: boolean
+  performed_at: string
+}
+
+export interface Exercise {
+  id: number
+  name: string
+  primary_muscle: string
+  secondary_muscles: string[]
+  equipment: string
+  is_archived: boolean
+  is_global: boolean
+}
+
+export interface PlannedExercise {
+  exercise: number
+  sets: number
+  rep_min: number
+  rep_max: number
+  target_rir: number
+  target_rir_last: number | null
+  rest_seconds: number
+  load_increment: string
+  progression_strategy: string
+}
+
+export interface TrainingDay {
+  id: number
+  weekday: number | null
+  name: string
+  exercises: PlannedExercise[]
+}
+
+export interface Program {
+  id: number
+  name: string
+  description: string
+  is_active: boolean
+  days: TrainingDay[]
+}
+
+/** Uma base por utilizador: num telemóvel partilhado, os dados nunca se misturam. */
+export class GymDb extends Dexie {
+  sessions!: Table<Session, string>
+  sets!: Table<SetLog, string>
+  exercises!: Table<Exercise, number>
+  programs!: Table<Program, number>
+  meta!: Table<{ key: string; value: string }, string>
+
+  constructor(userId: number) {
+    super(`gym-${userId}`)
+    this.version(1).stores({
+      sessions: 'id, sync, started_at',
+      sets: 'id, sync, session, [exercise+performed_at]',
+      exercises: 'id',
+      programs: 'id',
+      meta: 'key',
+    })
+  }
+
+  /** Quantos itens ainda não estão no servidor. */
+  async countUnsynced(): Promise<number> {
+    const [sessions, sets] = await Promise.all([
+      this.sessions.where('sync').notEqual('synced').count(),
+      this.sets.where('sync').notEqual('synced').count(),
+    ])
+    return sessions + sets
+  }
+}

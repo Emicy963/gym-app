@@ -1,7 +1,24 @@
+import { useEffect, useState } from 'react'
+
+import {
+  type Account,
+  onAccountChangedElsewhere,
+  readAccount,
+  saveAccount,
+} from './lib/account'
+import { AuthScreen } from './screens/AuthScreen'
+import { Home } from './screens/Home'
+
 export default function App() {
-  return (
-    <main className="mx-auto max-w-md px-4 py-8">
-      <h1 className="num text-4xl font-bold uppercase">App de treino</h1>
-    </main>
-  )
+  const [account, setAccount] = useState(readAccount)
+
+  useEffect(() => onAccountChangedElsewhere(() => setAccount(readAccount())), [])
+
+  function change(next: Account | null) {
+    saveAccount(next)
+    setAccount(next)
+  }
+
+  if (!account) return <AuthScreen onDone={change} />
+  return <Home key={account.id} account={account} onAccount={change} />
 }
