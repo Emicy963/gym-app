@@ -3,6 +3,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { GymDb } from './db'
+import { lastPerformance } from './queries'
 import { addSession, addSet, deleteSession, deleteSet, nextTimestamp, updateSet } from './records'
 import { fromServer, pull, push, startSync, type SyncStatus } from './sync'
 
@@ -218,4 +219,25 @@ test('startSync envia sozinho, avisa da sessão expirada e recupera ao voltar a 
   } finally {
     sync.stop()
   }
+})
+
+test('última sessão ignora aquecimentos, apagadas, a própria sessão e as futuras', async () => {
+  const at = (day: number) => `2026-12-0${day}T18:00:00.000Z`
+  const add = async (day: number, changes: Partial<typeof SET> = {}) => {
+    const session = await addSession(db, { ...SESSION, started_at: at(day) })
+    await addSet(db, { ...SET, session, performed_at: at(day), ...changes })
+    return session
+  }
+  await add(1, { reps: 8 })
+  const second = await add(2, { reps: 9 })
+  await addSet(db, { ...SET, session: second, set_number: 2, reps: 7, performed_at: at(2) })
+  await addSet(db, { ...SET, session: second, is_warmup: true, performed_at: at(2) })
+  await add(3, { is_warmup: true })
+  await deleteSession(db, await add(4))
+  await add(5, { exercise: 2 })
+  const current = await add(6)
+  await add(7)
+  const last = await lastPerformance(db, 1, current, at(6))
+  expect(last.map((set) => set.reps)).toEqual([9, 7])
+  expect(await lastPerformance(db, 99, current, at(6))).toEqual([])
 })

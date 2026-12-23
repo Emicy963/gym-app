@@ -1,0 +1,70 @@
+import { expect, test } from 'vitest'
+
+import type { PlannedExercise, SetLog } from '../db/db'
+import { clock, localDate, mondayOf, weekday } from './dates'
+import { defaultLoad, describeSets, PARSERS, toRows, workoutItems } from './workout'
+
+const log = (set_number: number, load_kg = 50, reps = 10, more: Partial<SetLog> = {}) =>
+  ({ id: `${set_number}`, exercise: 1, performed_at: '', set_number, load_kg, reps, ...more }) as SetLog
+const plan = (exercise: number, sets = 3) => ({ exercise, sets }) as PlannedExercise
+
+test('plano com troca, seguido do que foi feito fora dele', () => {
+  const items = workoutItems([plan(1), plan(2)], { 1: 9 }, [log(1), log(1, 50, 10, { exercise: 2 })])
+  expect(items.map((i) => [i.exercise, i.slot])).toEqual([
+    [1, 0],
+    [9, 1],
+    [2, null],
+  ])
+})
+
+test('exercício repetido no dia junta as séries', () => {
+  const items = workoutItems([plan(1, 3), plan(2), plan(1, 2)], {}, [])
+  expect(items.map((i) => i.plan?.sets)).toEqual([5, 3])
+})
+
+test('séries com o mesmo número aparecem todas', () => {
+  const a = log(2, 50, 10, { id: 'a', performed_at: '1' })
+  const b = log(2, 50, 9, { id: 'b', performed_at: '2' })
+  expect(toRows([b, a], 3).map((r) => r?.id)).toEqual([undefined, 'a', 'b'])
+  expect(toRows([log(5)], 3)).toHaveLength(5)
+})
+
+test('carga sugerida repete a última sessão, incluindo back-off', () => {
+  const last = [log(1, 100), log(2, 85), log(3, 85)]
+  expect(defaultLoad(0, toRows([], 3), last)).toBe(100)
+  expect(defaultLoad(1, toRows([log(1, 100)], 3), last)).toBe(85)
+})
+
+test('carga sugerida segue a de hoje quando mudou', () => {
+  const last = [log(1, 45), log(2, 45)]
+  expect(defaultLoad(1, toRows([log(1, 47.5)], 3), last)).toBe(47.5)
+  expect(defaultLoad(2, toRows([log(1, 45), log(2, 45)], 3), last)).toBe(45)
+  expect(defaultLoad(0, toRows([], 3), [])).toBeUndefined()
+})
+
+test('resumo da última sessão', () => {
+  expect(describeSets([log(1, 47.5, 12), log(2, 47.5, 11)])).toBe('47,5 kg × 12 · 11')
+  expect(describeSets([log(1, 100, 6), log(2, 85, 10)])).toBe('100 × 6 · 85 × 10')
+})
+
+test.each([
+  ['load_kg', '47,5', 47.5],
+  ['load_kg', '0', 0],
+  ['load_kg', '10000', null],
+  ['load_kg', '47,555', 47.56],
+  ['reps', '10', 10],
+  ['reps', '10,5', null],
+  ['reps', '', null],
+  ['rir', '11', null],
+] as const)('PARSERS.%s(%j) = %j', (field, text, expected) => {
+  expect(PARSERS[field](text)).toBe(expected)
+})
+
+test('datas usam o fuso local e semana a começar à segunda', () => {
+  const sunday = new Date(2026, 11, 27, 0, 30)
+  expect(weekday(sunday)).toBe(6)
+  expect(localDate(sunday)).toBe('2026-12-27')
+  expect(mondayOf(sunday)).toBe('2026-12-21')
+  expect(mondayOf(new Date(2027, 0, 1))).toBe('2026-12-28')
+  expect(clock(102)).toBe('1:42')
+})
