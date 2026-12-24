@@ -299,6 +299,7 @@ function ExerciseLog({ session, item, name, logs, exercises, onSwap }: LogProps)
 
       {picking && (
         <ExercisePicker
+          title="Trocar exercício"
           exercises={[...exercises.values()]}
           current={exercises.get(exercise)}
           onPick={(id) => {

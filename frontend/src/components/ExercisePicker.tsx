@@ -2,21 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 
 import type { Exercise } from '../db/db'
 import { MUSCLES } from '../lib/labels'
+import { plain } from '../lib/text'
 
 type Props = {
+  title: string
   exercises: Exercise[]
   current?: Exercise
   onPick: (id: number) => void
   onClose: () => void
 }
 
-const plain = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-
-export function ExercisePicker({ exercises, current, onPick, onClose }: Props) {
+export function ExercisePicker({ title, exercises, current, onPick, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [search, setSearch] = useState('')
 
@@ -32,12 +28,12 @@ export function ExercisePicker({ exercises, current, onPick, onClose }: Props) {
     <dialog
       ref={dialog}
       onClose={onClose}
-      aria-label="Trocar exercício"
+      aria-label={title}
       className="m-0 h-dvh max-h-none w-full max-w-none bg-ground text-ink"
     >
       <div className="mx-auto flex h-full max-w-md flex-col gap-3 px-4.5 py-5">
         <div className="flex items-center justify-between">
-          <h2 className="num text-2xl font-bold uppercase">Trocar exercício</h2>
+          <h2 className="num text-2xl font-bold uppercase">{title}</h2>
           <button
             type="button"
             onClick={() => dialog.current?.close()}

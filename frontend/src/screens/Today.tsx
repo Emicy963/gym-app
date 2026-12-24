@@ -8,6 +8,7 @@ import type { SyncStatus } from '../db/sync'
 import { useApp } from '../lib/context'
 import { localDate, mondayOf, shortDate, weekday } from '../lib/dates'
 import { WEEKDAYS } from '../lib/labels'
+import { card, page, primary, secondary, title } from '../lib/styles'
 
 const STATUS_TEXT: Record<SyncStatus, string> = {
   idle: 'Sincronizado',
@@ -16,11 +17,6 @@ const STATUS_TEXT: Record<SyncStatus, string> = {
   expired: 'A sessão expirou. Entra de novo para enviar os treinos.',
   error: 'Erro ao sincronizar',
 }
-
-const card = 'flex flex-col gap-3 rounded-xl border border-line bg-surface p-4'
-const secondary = 'min-h-11 rounded-lg border border-edge px-4 font-semibold'
-const primary =
-  'flex min-h-13 items-center justify-center rounded-lg bg-accent font-semibold text-ground'
 
 export function Today() {
   const { db } = useApp()
@@ -72,12 +68,12 @@ export function Today() {
   }
 
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-5 px-5 py-8">
+    <main className={page}>
       <header>
         <p className="text-sm text-muted">
           {now.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' })}
         </p>
-        <h1 className="num text-4xl font-bold uppercase">Hoje</h1>
+        <h1 className={title}>Hoje</h1>
       </header>
 
       <section aria-label="Treino" className={card}>
@@ -131,7 +127,12 @@ export function Today() {
             )}
           </>
         ) : (
-          <p>Ainda não tens um programa ativo.</p>
+          <>
+            <p>Ainda não tens um programa ativo.</p>
+            <Link to="/programas" className={primary}>
+              Escolher programa
+            </Link>
+          </>
         )}
       </section>
 
@@ -158,7 +159,7 @@ export function Today() {
                 >
                   <span>{session.name}</span>
                   <span className="text-sm text-muted">
-                    {sets.filter((s) => s.session === session.id).length} séries ·{' '}
+                    {countSets(sets.filter((s) => s.session === session.id).length)} ·{' '}
                     {shortDate(session.date)}
                   </span>
                 </Link>
@@ -173,38 +174,29 @@ export function Today() {
   )
 }
 
+const countSets = (count: number) => (count === 1 ? '1 série' : `${count} séries`)
+
 function SyncPanel() {
-  const { account, db, status, syncNow, login, leave } = useApp()
-  const [message, setMessage] = useState<string>()
+  const { db, status, syncNow, login } = useApp()
   const unsynced = useLiveQuery(() => db.countUnsynced(), [db]) ?? 0
   const rejected = useLiveQuery(() => db.sets.where({ sync: 'rejected' }).toArray(), [db]) ?? []
 
   return (
-    <>
-      <section aria-label="Sincronização" className={card}>
-        <p role="status">{STATUS_TEXT[status]}</p>
-        {unsynced > 0 && <p className="text-sm text-muted">Por enviar: {unsynced}</p>}
-        {rejected.length > 0 && (
-          <Link to={`/treino/${rejected[0].session}`} className="min-h-11 text-accent underline">
-            {rejected.length} séries recusadas pelo servidor. Corrigir.
-          </Link>
-        )}
-        <button
-          type="button"
-          onClick={status === 'expired' ? login : syncNow}
-          className={secondary}
-        >
-          {status === 'expired' ? 'Entrar de novo' : 'Sincronizar agora'}
-        </button>
-      </section>
+    <section aria-label="Sincronização" className={card}>
+      <p role="status">{STATUS_TEXT[status]}</p>
+      {unsynced > 0 && <p className="text-sm text-muted">Por enviar: {unsynced}</p>}
+      {rejected.length > 0 && (
+        <Link to={`/treino/${rejected[0].session}`} className="min-h-11 text-accent underline">
+          Recusado pelo servidor: {countSets(rejected.length)}. Corrigir.
+        </Link>
+      )}
       <button
         type="button"
-        onClick={async () => setMessage(await leave())}
-        className="min-h-11 text-sm text-muted underline"
+        onClick={status === 'expired' ? login : syncNow}
+        className={secondary}
       >
-        Sair de {account.email}
+        {status === 'expired' ? 'Entrar de novo' : 'Sincronizar agora'}
       </button>
-      {message && <p role="alert">{message}</p>}
-    </>
+    </section>
   )
 }

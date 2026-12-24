@@ -52,3 +52,19 @@ export async function api<T>(
   if (!response.ok) throw new ApiError(response.status, data)
   return data as T
 }
+
+function messages(body: unknown): string[] {
+  if (typeof body === 'string') return [body]
+  if (typeof body !== 'object' || body === null) return []
+  return Object.values(body).flatMap(messages)
+}
+
+export function errorMessage(error: unknown): string {
+  if (isUnreachable(error)) return 'Sem ligação ao servidor. Tenta de novo quando tiveres rede.'
+  if (error instanceof ApiError) {
+    if (error.status === 401) return 'A sessão expirou.'
+    const texts = [...new Set(messages(error.body))]
+    if (texts.length) return texts.join(' ')
+  }
+  return 'Algo correu mal. Tenta de novo.'
+}

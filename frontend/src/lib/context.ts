@@ -12,6 +12,8 @@ export interface AppContextValue {
   login: () => void
   /** Devolve a mensagem a mostrar se não foi possível sair. */
   leave: () => Promise<string | undefined>
+  /** Apaga os dados deste telemóvel e volta ao ecrã de entrada. */
+  forget: () => Promise<void>
 }
 
 export const AppContext = createContext<AppContextValue | null>(null)

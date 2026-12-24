@@ -72,7 +72,7 @@ export const PARSERS = {
   rir: (text: string) => parseInteger(text, 10),
 }
 
-function parseInteger(text: string, max: number): number | null {
+export function parseInteger(text: string, max: number): number | null {
   const value = text.trim()
   return /^\d+$/.test(value) && Number(value) <= max ? Number(value) : null
 }
