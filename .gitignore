@@ -6,6 +6,7 @@ node_modules/
 dist/
 staticfiles/
 coverage/
+test-results/
 .env
 .env.*
 *.local

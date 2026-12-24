@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Barra carregada, vista de lado. O desenho cabe no círculo seguro dos ícones maskable. -->
+  <rect width="512" height="512" fill="#111315"/>
+  <rect x="104" y="244" width="304" height="24" fill="#9ba1a8"/>
+  <rect x="150" y="136" width="52" height="240" rx="8" fill="#ff6a2b"/>
+  <rect x="214" y="136" width="52" height="240" rx="8" fill="#ff6a2b"/>
+  <rect x="278" y="176" width="40" height="160" rx="8" fill="#ededea"/>
+  <rect x="330" y="208" width="28" height="96" rx="6" fill="#ededea"/>
+</svg>
