@@ -112,7 +112,19 @@ def test_only_one_active_program_per_user(client, ana, rui):
         Program.objects.filter(pk=first.pk).update(is_active=True)
 
 
+def test_only_the_first_program_starts_active(client, ana, rui):
+    make_program(rui)
+    template = make_program(None, "Modelo")
+    clone = reverse("template-clone", args=[template.pk])
+    assert client.post(clone).json()["is_active"] is True
+    assert client.post(clone).json()["is_active"] is False
+    Program.objects.owned_by(ana).delete()
+    data = {"name": "Plano", "days": []}
+    assert client.post(LIST, data, format="json").json()["is_active"] is True
+
+
 def test_is_active_is_not_writable_directly(client):
+    client.post(LIST, {"name": "Primeiro", "days": []}, format="json")
     data = {"name": "Plano", "is_active": True, "days": []}
     assert client.post(LIST, data, format="json").json()["is_active"] is False
 

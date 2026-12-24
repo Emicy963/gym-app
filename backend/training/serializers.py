@@ -3,7 +3,14 @@ from rest_framework import serializers
 
 from core.ownership import VisiblePrimaryKeyRelatedField
 
-from .models import PROGRESSION_STRATEGIES, Exercise, PlannedExercise, Program, TrainingDay
+from .models import (
+    PROGRESSION_STRATEGIES,
+    Exercise,
+    PlannedExercise,
+    Program,
+    TrainingDay,
+    starts_active,
+)
 
 
 class ExerciseSerializer(serializers.ModelSerializer):
@@ -91,6 +98,7 @@ class ProgramSerializer(serializers.ModelSerializer):
     @transaction.atomic
     def create(self, validated_data):
         days = validated_data.pop("days")
+        validated_data["is_active"] = starts_active(validated_data["owner"])
         program = super().create(validated_data)
         self._save_days(program, days)
         return program

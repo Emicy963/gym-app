@@ -7,7 +7,7 @@ from rest_framework.viewsets import ReadOnlyModelViewSet
 from accounts.models import User
 from core.ownership import OwnedViewSet
 
-from .models import Exercise, PlannedExercise, Program, TrainingDay
+from .models import Exercise, PlannedExercise, Program, TrainingDay, starts_active
 from .serializers import ExerciseSerializer, ProgramSerializer
 
 
@@ -50,7 +50,12 @@ class TemplateViewSet(ReadOnlyModelViewSet):
 
 @transaction.atomic
 def clone_program(source, owner):
-    program = Program.objects.create(owner=owner, name=source.name, description=source.description)
+    program = Program.objects.create(
+        owner=owner,
+        name=source.name,
+        description=source.description,
+        is_active=starts_active(owner),
+    )
     for day in source.days.all():
         planned = list(day.exercises.all())
         new_day = TrainingDay.objects.create(

@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.postgres.fields import ArrayField
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
@@ -113,6 +114,13 @@ class Program(models.Model):
 
     def __str__(self):
         return self.name
+
+
+def starts_active(owner):
+    """O primeiro programa fica logo ativo. Chamar na transação que o cria."""
+    # O bloqueio põe em fila duas criações simultâneas, que a constraint recusaria.
+    get_user_model().objects.select_for_update().get(pk=owner.pk)
+    return not Program.objects.owned_by(owner).filter(is_active=True).exists()
 
 
 class TrainingDay(models.Model):

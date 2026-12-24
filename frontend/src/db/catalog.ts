@@ -10,21 +10,16 @@ export async function activateProgram(db: GymDb, id: number) {
   })
 }
 
-/** O primeiro programa fica logo ativo: é o que se vai treinar. */
-async function addProgram(db: GymDb, program: Program) {
-  const isFirst = !(await db.programs.filter((p) => p.is_active).count())
-  await db.programs.put(program)
-  // Já foi criado: se a ativação falhar, repetir tudo criaria um duplicado.
-  if (isFirst) await activateProgram(db, program.id).catch(console.warn)
-}
-
 export async function saveProgram(db: GymDb, id: number | undefined, body: ProgramInput) {
-  if (id === undefined) await addProgram(db, await api<Program>('POST', 'programs/', { body }))
-  else await db.programs.put(await api<Program>('PUT', `programs/${id}/`, { body }))
+  const saved =
+    id === undefined
+      ? await api<Program>('POST', 'programs/', { body })
+      : await api<Program>('PUT', `programs/${id}/`, { body })
+  await db.programs.put(saved)
 }
 
 export async function cloneTemplate(db: GymDb, id: number) {
-  await addProgram(db, await api<Program>('POST', `templates/${id}/clone/`))
+  await db.programs.put(await api<Program>('POST', `templates/${id}/clone/`))
 }
 
 export async function deleteProgram(db: GymDb, id: number) {
