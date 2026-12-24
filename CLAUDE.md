@@ -5,9 +5,10 @@
 
 ## 0. Estado atual
 
-- Fase 1 aprovada. Feito: 1 monorepo; 2 auth, perfis e base de permissões; 3 catálogo, programas, templates e clone; 4 sessões e `sync/`; 5 login, base local (Dexie) e sincronização do cliente; 6 Hoje e registo do treino. Falta: 7 programas, editor, exercícios e perfil, 8 PWA e publicação.
+- Fase 1 aprovada. Feito: 1 monorepo; 2 auth, perfis e base de permissões; 3 catálogo, programas, templates e clone; 4 sessões e `sync/`; 5 login, base local (Dexie) e sincronização do cliente; 6 Hoje e registo do treino; 7 programas, editor, exercícios e perfil. Falta: 8 PWA e publicação.
 - Filtragem por dono em `backend/core/ownership.py`: cada modelo com dono define `OWNER_PATH`. Um modelo ou endpoint novo tem de entrar em `me/export/` e em `OWNED` (`tests/test_isolation.py`), senão os testes falham.
 - Sincronização: protocolo descrito em `backend/training/sync.py`. No cliente, sessões e séries só se escrevem por `frontend/src/db/records.ts`, que marca o que falta enviar e faz crescer o `client_updated_at`; os ecrãs leem do Dexie, nunca da API.
+- Exceção: programas, exercícios e perfil só se alteram com rede. Gravam-se na API e depois no Dexie (`frontend/src/db/catalog.ts`). O editor lê o programa da API e devolve os `id` dos dias, que os ligam aos treinos já feitos.
 - `DELETE` de um exercício arquiva-o sempre: outro dispositivo pode ter séries dele por enviar.
 
 **Desvios aprovados no plano da fase 1** (prevalecem sobre as secções 5 e 7):
