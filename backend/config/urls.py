@@ -1,7 +1,11 @@
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
+
+from config.views import frontend
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/", include("config.api")),
+    # As rotas do React abrem todas a mesma página. Com ponto é um ficheiro: se falta, é 404.
+    re_path(r"^(?!api/|admin|static/)[^.]*$", frontend),
 ]

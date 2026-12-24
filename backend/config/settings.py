@@ -23,6 +23,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -77,6 +78,13 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# O frontend compilado é servido no mesmo domínio, como a auth por sessão exige.
+FRONTEND_DIST = BASE_DIR.parent / "frontend" / "dist"
+WHITENOISE_ROOT = FRONTEND_DIST
+# O Vite põe um hash no nome destes ficheiros.
+WHITENOISE_IMMUTABLE_FILE_TEST = r"^/assets/"
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # 60 dias, renovados com o uso.
@@ -85,13 +93,29 @@ SESSION_SAVE_EVERY_REQUEST = True
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 
+# Quantos proxies de confiança há à frente do Django. Com 0, os cabeçalhos X-Forwarded-* são
+# ignorados: aceitá-los sem proxy deixava forjar o IP (limite de tentativas) e o HTTPS.
+NUM_PROXIES = int(os.environ.get("DJANGO_NUM_PROXIES", "0"))
+if NUM_PROXIES:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SECURE_SSL_REDIRECT = True
+SECURE_HSTS_SECONDS = 30 * 24 * 60 * 60
+
+# Por defeito, com DEBUG a False, o Django não escreve os erros na consola.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": "WARNING"},
+}
+
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["accounts.authentication.ApiSessionAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
-    # shortcut: contadores em memória, por processo; passar a cache partilhada com vários workers.
+    # shortcut: contadores em memória, por processo. O Dockerfile usa um só worker; com mais,
+    # passar a uma cache partilhada.
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
     "DEFAULT_THROTTLE_RATES": {"auth": "10/min"},
-    # Sem isto, um X-Forwarded-For forjado contornaria o limite de tentativas.
-    "NUM_PROXIES": int(os.environ.get("DJANGO_NUM_PROXIES", "0")),
+    "NUM_PROXIES": NUM_PROXIES,
 }
