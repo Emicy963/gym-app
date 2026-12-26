@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+services:
+  - type: web
+    name: gym-app-emicy
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /
+    envVars:
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_ALLOWED_HOSTS
+        value: gym-app-emicy.onrender.com
+      - key: DJANGO_TRUSTED_ORIGINS
+        value: https://gym-app-emicy.vercel.app
+      # A menos é seguro: o limite de tentativas passa a ser partilhado, mas não se contorna.
+      - key: DJANGO_NUM_PROXIES
+        value: "1"
+      # Pedidas ao criar o serviço.
+      - key: DATABASE_URL
+        sync: false
+      - key: DJANGO_REGISTRATION_EMAILS
+        sync: false

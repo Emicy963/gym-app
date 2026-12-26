@@ -3,6 +3,8 @@
 import os
 from pathlib import Path
 
+import dj_database_url
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
@@ -49,18 +51,19 @@ TEMPLATES = [
     },
 ]
 
+# O Neon desliga-se quando não é usado: a ligação guardada é testada antes de cada pedido.
 DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.environ["POSTGRES_DB"],
-        "USER": os.environ["POSTGRES_USER"],
-        "PASSWORD": os.environ["POSTGRES_PASSWORD"],
-        "HOST": os.environ["POSTGRES_HOST"],
-        "PORT": os.environ.get("POSTGRES_PORT", "5432"),
-    }
+    "default": dj_database_url.parse(
+        os.environ["DATABASE_URL"], conn_max_age=60, conn_health_checks=True
+    )
 }
 
 AUTH_USER_MODEL = "accounts.User"
+
+# Emails que podem criar conta, separados por vírgulas. Vazia, ninguém; sem a variável, todos.
+REGISTRATION_EMAILS = os.environ.get("DJANGO_REGISTRATION_EMAILS")
+if REGISTRATION_EMAILS is not None:
+    REGISTRATION_EMAILS = {e.strip().lower() for e in REGISTRATION_EMAILS.split(",")} - {""}
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": f"django.contrib.auth.password_validation.{name}"}
@@ -92,6 +95,8 @@ SESSION_COOKIE_AGE = 60 * 24 * 60 * 60
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
+# O Vercel reencaminha /api/ para aqui: o browser envia a origem do Vercel e não a deste servidor.
+CSRF_TRUSTED_ORIGINS = os.environ.get("DJANGO_TRUSTED_ORIGINS", "").split()
 
 # Quantos proxies de confiança há à frente do Django. Com 0, os cabeçalhos X-Forwarded-* são
 # ignorados: aceitá-los sem proxy deixava forjar o IP (limite de tentativas) e o HTTPS.

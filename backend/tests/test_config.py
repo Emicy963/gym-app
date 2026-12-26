@@ -5,6 +5,8 @@ import sys
 import pytest
 from django.conf import settings
 from django.db import connection
+from django.urls import reverse
+from rest_framework.test import APIClient
 
 
 @pytest.mark.django_db
@@ -31,3 +33,22 @@ def test_production_settings_refuse_to_start_without_secret_key():
     )
     assert result.returncode != 0
     assert "DJANGO_SECRET_KEY" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("origin", "status"), [("https://app.example.com", 400), ("https://mau.example.com", 403)]
+)
+def test_login_through_the_frontend_proxy(db, settings, origin, status):
+    """O proxy muda o Host, por isso a origem do frontend tem de estar autorizada."""
+    settings.CSRF_TRUSTED_ORIGINS = ["https://app.example.com"]
+    settings.ALLOWED_HOSTS = ["api.example.com"]
+    client = APIClient(enforce_csrf_checks=True, headers={"host": "api.example.com"})
+    token = client.get(reverse("csrf"), secure=True).cookies["csrftoken"].value
+    response = client.post(
+        reverse("login"),
+        {"email": "ninguem@example.com", "password": "errada"},
+        format="json",
+        secure=True,
+        headers={"origin": origin, "x-csrftoken": token},
+    )
+    assert response.status_code == status, response.content

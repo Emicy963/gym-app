@@ -19,7 +19,7 @@ export default defineConfig({
   webServer: {
     command: `${PYTHON} manage.py testserver ../frontend/e2e/empty.json --noinput --addrport 127.0.0.1:8001`,
     cwd: '../backend',
-    env: { POSTGRES_DB: 'gym_e2e' },
+    env: { DATABASE_URL: 'postgresql://gym:gym@127.0.0.1:5433/gym_e2e' },
     url: 'http://127.0.0.1:8001/api/v1/auth/csrf/',
     timeout: 120_000,
   },

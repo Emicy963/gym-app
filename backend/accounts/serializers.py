@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
@@ -15,6 +16,9 @@ class RegisterSerializer(LoginSerializer):
 
     def validate_email(self, value):
         value = value.lower()
+        allowed = settings.REGISTRATION_EMAILS
+        if allowed is not None and value not in allowed:
+            raise serializers.ValidationError("O registo está fechado: este email não tem convite.")
         if User.objects.filter(email=value).exists():
             raise serializers.ValidationError("Já existe uma conta com este email.")
         return value

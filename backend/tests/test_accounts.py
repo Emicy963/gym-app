@@ -44,6 +44,14 @@ def test_register_refuses(ana, change, field):
     assert User.objects.count() == 1
 
 
+def test_registration_can_be_limited_to_invited_emails(db, settings):
+    settings.REGISTRATION_EMAILS = {"nova@example.com"}
+    refused = post(APIClient(), "register", {**NEW, "email": "outra@example.com"})
+    assert refused.status_code == 400
+    assert "email" in refused.json()
+    assert post(APIClient(), "register", NEW).status_code == 201
+
+
 def test_consent_cannot_be_omitted(db):
     data = {k: v for k, v in NEW.items() if k != "consent"}
     assert post(APIClient(), "register", data).status_code == 400
