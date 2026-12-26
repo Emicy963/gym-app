@@ -5,7 +5,9 @@
 
 ## 0. Estado atual
 
-- Fase 1 aprovada. Feito: 1 monorepo; 2 auth, perfis e base de permissões; 3 catálogo, programas, templates e clone; 4 sessões e `sync/`; 5 login, base local (Dexie) e sincronização do cliente; 6 Hoje e registo do treino; 7 programas, editor, exercícios e perfil; 8 PWA, testes E2E e imagem Docker. Publicação em curso.
+- Fase 1 aprovada. Feito: 1 monorepo; 2 auth, perfis e base de permissões; 3 catálogo, programas, templates e clone; 4 sessões e `sync/`; 5 login, base local (Dexie) e sincronização do cliente; 6 Hoje e registo do treino; 7 programas, editor, exercícios e perfil; 8 PWA, testes E2E e imagem Docker. App publicada.
+- Fase 2 aprovada e feita: progressão, estagnação, histórico por exercício e 1RM.
+- Motor de progressão em `frontend/src/lib/progression.ts`, no cliente, para sugerir sem rede. Um método novo é uma função em `METHODS`, o seu nome em `PROGRESSION_STRATEGIES` (servidor) e em `STRATEGIES` (`labels.ts`), e os seus parâmetros em `ProgressionParamsSerializer`. Só se comparam sessões de dias com a mesma faixa de reps (`sameRange`, em `db/queries.ts`).
 - Filtragem por dono em `backend/core/ownership.py`: cada modelo com dono define `OWNER_PATH`. Um modelo ou endpoint novo tem de entrar em `me/export/` e em `OWNED` (`tests/test_isolation.py`), senão os testes falham.
 - Sincronização: protocolo descrito em `backend/training/sync.py`. No cliente, sessões e séries só se escrevem por `frontend/src/db/records.ts`, que marca o que falta enviar e faz crescer o `client_updated_at`; os ecrãs leem do Dexie, nunca da API.
 - Exceção: programas, exercícios e perfil só se alteram com rede. Gravam-se na API e depois no Dexie (`frontend/src/db/catalog.ts`). O editor lê o programa da API e devolve os `id` dos dias, que os ligam aos treinos já feitos.
@@ -20,8 +22,13 @@
 - `Session` e `SetLog` têm também `client_updated_at` e `deleted_at` (apagar é marcar).
 - `SetLog.set_type` substitui `is_warmup` (pedido do fundador, depois de testar a fase 1).
 - Inputs do ecrã de registo com 44 px (o mockup tem 40).
-- Na fase 1, o cartão de sugestão mostra só a última sessão.
 - Auth: sessão + CSRF, com o frontend servido no mesmo domínio.
+
+**Desvios aprovados no plano da fase 2** (prevalecem sobre as secções 4 e 6):
+- O motor corre no cliente, em TypeScript, com funções em vez de classes.
+- O RIR não bloqueia a subida de carga.
+- Só se desce a carga se todas as séries ficarem abaixo de `rep_min`, ou se alguma ficar em 2 sessões seguidas.
+- Um incremento acima de 10% da carga pede 2 reps além de `rep_max` em todas as séries.
 
 ### Comandos
 
@@ -104,8 +111,8 @@ O primeiro utilizador é o próprio fundador, em preparação para a sua primeir
 
 **Dupla progressão** (por defeito):
 - Carga fixa em todas as séries de trabalho.
-- Quando TODAS as séries atingem `rep_max` com RIR ≤ `target_rir`, sugerir carga + incremento na sessão seguinte.
-- Se alguma série ficar abaixo de `rep_min`, sugerir reduzir a carga.
+- Quando TODAS as séries atingem `rep_max`, sugerir carga + incremento na sessão seguinte.
+- Se todas as séries ficarem abaixo de `rep_min`, ou alguma em 2 sessões seguidas, sugerir reduzir a carga.
 - Se o incremento disponível for grande demais, permitir passar 1–2 reps acima de `rep_max` antes de subir.
 
 **Progressão linear:** + incremento fixo por sessão enquanto todas as séries forem completadas; 2 falhas seguidas → reduzir ~10%.
@@ -114,7 +121,7 @@ O primeiro utilizador é o próprio fundador, em preparação para a sua primeir
 
 **Estagnação:** as reps de um exercício (à mesma carga) descem em 2 sessões seguidas → alerta. Não sugerir mais volume automaticamente.
 
-**1RM estimado (Epley):** `carga × (1 + reps / 30)`, a partir da melhor série de trabalho da sessão. Ignorar séries com mais de 12 reps.
+**1RM estimado (Epley):** `carga × (1 + reps / 30)` (com 1 rep, a própria carga), a partir da melhor série de trabalho da sessão. Ignorar séries com mais de 12 reps.
 
 **Volume semanal:** séries de trabalho diretas por grupo muscular primário.
 

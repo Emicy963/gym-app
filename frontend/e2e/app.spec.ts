@@ -169,3 +169,53 @@ test('o descanso para quando chega ao tempo', async ({ page }) => {
   expect(shown).toBe(target)
   await expect(rest.getByRole('button')).toHaveCount(0)
 })
+
+test('a sugestão sobe a carga no treino seguinte, sem rede, e o histórico mostra o 1RM', async ({
+  page,
+  context,
+}) => {
+  page.on('dialog', (dialog) => dialog.accept())
+  await register(page, 'progressao@example.com')
+  await useTemplate(page, 'Alto volume · 5 dias')
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.getByRole('link', { name: 'Hoje' }).click()
+  await expect(page.getByText('Sincronizado')).toBeVisible()
+  await context.setOffline(true)
+
+  await startOtherDay(page)
+  const suggestion = page.getByRole('region', { name: 'Sugestão' })
+  await expect(suggestion).toContainText('Ainda não há registos')
+  const rows = page.getByRole('button', { name: /^Opções: série/ })
+  await expect(rows.first()).toBeVisible()
+  const planned = await rows.count()
+  // Halteres: sobe 2 kg. As 12 reps do topo da faixa ainda contam para o 1RM.
+  for (let n = 1; n <= planned; n++) await logSet(page, n, '60', '12')
+  await page.getByRole('button', { name: 'Terminar' }).first().click()
+
+  await startOtherDay(page)
+  await expect(suggestion).toContainText('Sobe a carga')
+  await expect(suggestion).toContainText('62 kg')
+  await expect(page.getByLabel('Série 1, carga em kg')).toHaveValue('62')
+
+  await page.getByRole('link', { name: 'Histórico' }).click()
+  await expect(page.getByRole('region', { name: '1RM estimado' })).toContainText('84 kg')
+  await page.getByRole('button', { name: '‹ Voltar' }).click()
+  await expect(suggestion).toBeVisible()
+})
+
+test('escolher top set no editor grava a descida do back-off', async ({ page }) => {
+  page.on('dialog', (dialog) => dialog.accept())
+  await register(page, 'topset@example.com')
+  await useTemplate(page, 'Alto volume · 5 dias')
+  const edit = async () => {
+    await page.getByRole('link', { name: 'Editar' }).first().click()
+    await page.locator('li > button[aria-expanded]').first().click()
+  }
+  await edit()
+  await page.getByLabel('Método de progressão').selectOption('top_set')
+  await page.getByLabel(/^Baixar nas séries/).fill('15')
+  await page.getByRole('button', { name: 'Guardar programa' }).click()
+  await expect(page.getByRole('heading', { name: 'Programas' })).toBeVisible()
+  await edit()
+  await expect(page.getByLabel(/^Baixar nas séries/)).toHaveValue('15')
+})
