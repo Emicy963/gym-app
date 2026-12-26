@@ -9,6 +9,7 @@ import { api, ApiError } from '../lib/api'
 import { AppContext, type AppContextValue } from '../lib/context'
 import { AuthScreen } from './AuthScreen'
 import { ExerciseForm } from './ExerciseForm'
+import { ExerciseHistory } from './ExerciseHistory'
 import { Exercises } from './Exercises'
 import { Profile } from './Profile'
 import { ProgramEditor } from './ProgramEditor'
@@ -31,6 +32,7 @@ const router = createBrowserRouter([
   { path: '/programas/:programId', element: <ProgramEditor /> },
   { path: '/exercicios/novo', element: <ExerciseForm /> },
   { path: '/exercicios/:exerciseId', element: <ExerciseForm /> },
+  { path: '/exercicios/:exerciseId/historico', element: <ExerciseHistory /> },
   { path: '*', element: <Navigate to="/" replace /> },
 ])
 

@@ -61,4 +61,6 @@ export const STRATEGIES: Record<string, string> = {
   top_set: 'Top set + back-off',
 }
 
+export const ACTIONS = { up: 'Sobe a carga', hold: 'Mantém a carga', down: 'Baixa a carga' }
+
 export const WEEKDAYS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo']

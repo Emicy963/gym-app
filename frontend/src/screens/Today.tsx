@@ -5,9 +5,12 @@ import { Link, useNavigate } from 'react-router'
 import type { TrainingDay } from '../db/db'
 import { addSession } from '../db/records'
 import type { SyncStatus } from '../db/sync'
+import { suggestionFor } from '../db/queries'
 import { useApp } from '../lib/context'
 import { localDate, mondayOf, shortDate, weekday } from '../lib/dates'
-import { WEEKDAYS } from '../lib/labels'
+import { ACTIONS, WEEKDAYS } from '../lib/labels'
+import { formatDecimal } from '../lib/decimal'
+import { workoutItems } from '../lib/workout'
 import { card, page, primary, secondary, title } from '../lib/styles'
 
 const STATUS_TEXT: Record<SyncStatus, string> = {
@@ -93,9 +96,12 @@ export function Today() {
               {today && (doneToday ? ' · Feito hoje' : ` · ${today.exercises.length} exercícios`)}
             </p>
             {today && !doneToday && (
-              <button type="button" onClick={() => start(today)} className={primary}>
-                Começar treino
-              </button>
+              <>
+                <DayPlan day={today} />
+                <button type="button" onClick={() => start(today)} className={primary}>
+                  Começar treino
+                </button>
+              </>
             )}
             <button
               type="button"
@@ -171,6 +177,49 @@ export function Today() {
 
       <SyncPanel />
     </main>
+  )
+}
+
+/** Os exercícios de hoje, com a carga sugerida quando já há histórico. */
+function DayPlan({ day }: { day: TrainingDay }) {
+  const { db } = useApp()
+  const rows = useLiveQuery(
+    () =>
+      Promise.all(
+        workoutItems(day.exercises, {}, []).map(async ({ exercise, plan }) => ({
+          exercise,
+          plan: plan!,
+          name: (await db.exercises.get(exercise))?.name ?? 'Exercício removido',
+          suggestion: (await suggestionFor(db, exercise, plan)).suggestion,
+        })),
+      ),
+    [db, day],
+  )
+
+  return (
+    <ul aria-label="Exercícios de hoje" className="divide-y divide-line">
+      {rows?.map(({ exercise, plan, name, suggestion }) => (
+        <li key={exercise} className="flex items-center justify-between gap-3 py-2">
+          <p className="flex flex-col">
+            <span>{name}</span>
+            <span className="text-sm text-muted">
+              {plan.sets} × {plan.rep_min}–{plan.rep_max}
+              {suggestion && suggestion.load > 0 && ` · ${ACTIONS[suggestion.action]}`}
+            </span>
+            {suggestion?.stalled && (
+              <span className="text-sm text-target">Reps a descer há 2 sessões</span>
+            )}
+          </p>
+          {suggestion && suggestion.load > 0 && (
+            <span
+              className={`num shrink-0 text-xl font-semibold ${suggestion.action === 'up' ? 'text-accent' : ''}`}
+            >
+              {formatDecimal(suggestion.load)} kg
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
   )
 }
 

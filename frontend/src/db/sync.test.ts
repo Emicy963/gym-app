@@ -3,8 +3,8 @@ import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { GymDb, type SetType } from './db'
-import { lastPerformance } from './queries'
+import { GymDb, type PlannedExercise, type Program, type SetType } from './db'
+import { exerciseHistory, sameRange } from './queries'
 import {
   addSession,
   addSet,
@@ -230,7 +230,7 @@ test('startSync envia sozinho, avisa da sessão expirada e recupera ao voltar a 
   }
 })
 
-test('última sessão ignora aquecimentos, preparatórias, apagadas, a própria sessão e as futuras', async () => {
+test('o histórico ignora aquecimentos, preparatórias, apagadas, a própria sessão e as futuras', async () => {
   const at = (day: number) => `2026-12-0${day}T18:00:00.000Z`
   const add = async (day: number, changes: Partial<typeof SET> = {}) => {
     const session = await addSession(db, { ...SESSION, started_at: at(day) })
@@ -246,9 +246,25 @@ test('última sessão ignora aquecimentos, preparatórias, apagadas, a própria 
   await add(5, { exercise: 2 })
   const current = await add(6)
   await add(7)
-  const last = await lastPerformance(db, 1, current, at(6))
-  expect(last.map((set) => set.reps)).toEqual([9, 7])
-  expect(await lastPerformance(db, 99, current, at(6))).toEqual([])
+  const history = await exerciseHistory(db, 1, await db.sessions.get(current))
+  expect(history.map(({ sets }) => sets.map((set) => set.reps))).toEqual([[9, 7], [8]])
+  expect(await exerciseHistory(db, 99)).toEqual([])
+  expect(await exerciseHistory(db, 1)).toHaveLength(4)
+})
+
+test('só se comparam os dias com a mesma faixa de reps', async () => {
+  const plan = (rep_min: number, rep_max: number) =>
+    ({ exercise: 1, rep_min, rep_max }) as PlannedExercise
+  const programs = [
+    { days: [{ id: 1, exercises: [plan(6, 8)] }, { id: 2, exercises: [plan(12, 15)] }] },
+  ] as Program[]
+  for (const training_day of [1, 2, 3, null]) {
+    const session = await addSession(db, { ...SESSION, training_day })
+    await addSet(db, { ...SET, session })
+  }
+  const same = sameRange(await exerciseHistory(db, 1), programs, 1, plan(6, 8))
+  // O dia 3 já não existe em nenhum programa: conta, por não se saber a faixa.
+  expect(same.map(({ session }) => session.training_day).toSorted()).toEqual([1, 3, null])
 })
 
 test('remover uma linha apaga a série e renumera as seguintes', async () => {

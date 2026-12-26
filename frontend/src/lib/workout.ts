@@ -43,16 +43,16 @@ export function toRows(logs: SetLog[], minimum: number): (SetLog | undefined)[] 
   return Array.from(rows)
 }
 
-/** Repete a última sessão, exceto se a carga de hoje já for outra. */
+/** Segue as cargas propostas, exceto se a de hoje já for outra. */
 export function defaultLoad(
   index: number,
   rows: (SetLog | undefined)[],
-  last: SetLog[],
+  proposed: number[],
 ): number | undefined {
   const previous = rows.slice(0, index).findLast(Boolean)
-  const sameAsLast = !previous || previous.load_kg === last[rows.indexOf(previous)]?.load_kg
-  if (sameAsLast && last[index]) return last[index].load_kg
-  return previous?.load_kg ?? last.at(-1)?.load_kg
+  const asProposed = !previous || previous.load_kg === proposed[rows.indexOf(previous)]
+  if (asProposed && index < proposed.length) return proposed[index]
+  return previous?.load_kg ?? proposed.at(-1)
 }
 
 export function describeSets(sets: SetLog[]): string {

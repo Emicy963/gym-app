@@ -29,14 +29,14 @@ test('séries com o mesmo número aparecem todas', () => {
   expect(toRows([log(5)], 3)).toHaveLength(5)
 })
 
-test('carga sugerida repete a última sessão, incluindo back-off', () => {
-  const last = [log(1, 100), log(2, 85), log(3, 85)]
+test('carga sugerida segue a proposta, incluindo back-off', () => {
+  const last = [100, 85, 85]
   expect(defaultLoad(0, toRows([], 3), last)).toBe(100)
   expect(defaultLoad(1, toRows([log(1, 100)], 3), last)).toBe(85)
 })
 
 test('carga sugerida segue a de hoje quando mudou', () => {
-  const last = [log(1, 45), log(2, 45)]
+  const last = [45, 45]
   expect(defaultLoad(1, toRows([log(1, 47.5)], 3), last)).toBe(47.5)
   expect(defaultLoad(2, toRows([log(1, 45), log(2, 45)], 3), last)).toBe(45)
   expect(defaultLoad(0, toRows([], 3), [])).toBeUndefined()

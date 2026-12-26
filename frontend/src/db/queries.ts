@@ -1,27 +1,83 @@
 import Dexie from 'dexie'
 
-import type { GymDb, SetLog } from './db'
+import { suggestNext } from '../lib/progression'
+import type { GymDb, PlannedExercise, Program, Session, SetLog } from './db'
 
-/** Séries de trabalho da última sessão em que este exercício foi feito, antes de `before`. */
-export async function lastPerformance(
+export interface Performance {
+  session: Session
+  sets: SetLog[]
+}
+
+/** As sessões em que o exercício foi feito, só com as séries de trabalho. A mais recente primeiro. */
+export async function exerciseHistory(
   db: GymDb,
   exercise: number,
-  sessionId: string,
-  before: string,
-): Promise<SetLog[]> {
-  const counts = (set: SetLog) =>
-    !set.deleted_at && set.set_type === 'work' && set.session !== sessionId
-  const latest = await db.sets
+  /** Só as sessões anteriores a esta. */
+  current?: Session,
+): Promise<Performance[]> {
+  const logs = await db.sets
     .where('[exercise+performed_at]')
-    .between([exercise, Dexie.minKey], [exercise, before])
-    .reverse()
-    .filter(counts)
-    .first()
-  if (!latest) return []
-  const sets = await db.sets.where({ session: latest.session }).toArray()
-  return sets
-    .filter((set) => counts(set) && set.exercise === exercise)
-    .toSorted((a, b) => a.set_number - b.set_number)
+    .between([exercise, Dexie.minKey], [exercise, Dexie.maxKey])
+    .filter((set) => !set.deleted_at && set.set_type === 'work')
+    .toArray()
+  const bySession = new Map<string, SetLog[]>()
+  for (const set of logs) {
+    const sets = bySession.get(set.session)
+    if (sets) sets.push(set)
+    else bySession.set(set.session, [set])
+  }
+  const sessions = await db.sessions.bulkGet([...bySession.keys()])
+  return sessions
+    .filter((session) => session !== undefined)
+    .filter(
+      (session) =>
+        !session.deleted_at &&
+        (!current || Date.parse(session.started_at) < Date.parse(current.started_at)),
+    )
+    .toSorted((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at))
+    .map((session) => ({
+      session,
+      sets: bySession.get(session.id)!.toSorted((a, b) => a.set_number - b.set_number),
+    }))
+}
+
+/** Tira os dias em que o plano pede outra faixa de reps: as cargas não se comparam. */
+export function sameRange(
+  history: Performance[],
+  programs: Program[],
+  exercise: number,
+  plan: PlannedExercise,
+): Performance[] {
+  const days = new Map(programs.flatMap((p) => p.days).map((day) => [day.id, day]))
+  return history.filter(({ session }) => {
+    const then = days
+      .get(session.training_day ?? -1)
+      ?.exercises.find((planned) => planned.exercise === exercise)
+    return !then || (then.rep_min === plan.rep_min && then.rep_max === plan.rep_max)
+  })
+}
+
+/** A sugestão para hoje e a sessão em que se baseia. */
+export async function suggestionFor(
+  db: GymDb,
+  exercise: number,
+  plan: PlannedExercise | null,
+  current?: Session,
+) {
+  const [history, programs] = await Promise.all([
+    exerciseHistory(db, exercise, current),
+    db.programs.toArray(),
+  ])
+  const comparable = plan ? sameRange(history, programs, exercise, plan) : history
+  return {
+    last: (comparable[0] ?? history[0])?.sets ?? [],
+    suggestion:
+      plan &&
+      suggestNext(
+        comparable.map((each) => each.sets),
+        plan,
+      ),
+  }
 }
 
 const swapsKey = (sessionId: string) => `swaps:${sessionId}`

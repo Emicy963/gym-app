@@ -95,11 +95,11 @@ export function Exercises() {
 
 function Description({ exercise }: { exercise: Exercise }) {
   return (
-    <p className="flex flex-col">
+    <Link to={`/exercicios/${exercise.id}/historico`} className="flex min-h-11 flex-1 flex-col">
       <span>{exercise.name}</span>
       <span className="text-sm text-muted">
         {MUSCLES[exercise.primary_muscle]} · {EQUIPMENT[exercise.equipment]}
       </span>
-    </p>
+    </Link>
   )
 }

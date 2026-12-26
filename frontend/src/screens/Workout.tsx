@@ -3,14 +3,16 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { ExercisePicker } from '../components/ExercisePicker'
+import { SuggestionCard } from '../components/SuggestionCard'
 import { SetDialog } from '../components/SetDialog'
 import { SetRow } from '../components/SetRow'
 import type { Exercise, Session, SetLog, SetType } from '../db/db'
-import { lastPerformance, readSwaps, swapExercise } from '../db/queries'
+import { readSwaps, suggestionFor, swapExercise } from '../db/queries'
 import { deleteSession, removeRow, updateSession, updateSet } from '../db/records'
 import { useApp } from '../lib/context'
 import { clock, shortDate } from '../lib/dates'
 import { SET_TYPES, STRATEGIES } from '../lib/labels'
+import { plannedLoads } from '../lib/progression'
 import {
   defaultLoad,
   describeSets,
@@ -188,11 +190,13 @@ function ExerciseLog({ session, item, name, logs, exercises, onSwap }: LogProps)
   const [editing, setEditing] = useState<{ type: SetType; index: number; key: string }>()
   const [adding, setAdding] = useState(false)
   const [picking, setPicking] = useState(false)
-  const last =
-    useLiveQuery(
-      () => lastPerformance(db, exercise, session.id, session.started_at),
-      [db, exercise, session.id, session.started_at],
-    ) ?? []
+  const past = useLiveQuery(
+    () => suggestionFor(db, exercise, plan, session),
+    [db, exercise, plan, session.id, session.started_at],
+  )
+  const last = past?.last ?? []
+  // Num treino já terminado, sugerir uma carga não faz sentido.
+  const suggestion = session.ended_at ? null : past?.suggestion
 
   // Num treino já terminado só se corrige: não se mostram séries por fazer.
   const planned = session.ended_at ? 0 : (plan?.sets ?? 0)
@@ -205,6 +209,13 @@ function ExerciseLog({ session, item, name, logs, exercises, onSwap }: LogProps)
   const resized = (type: SetType, by: 1 | -1) => ({
     [type]: rows[type].length + by - (type === 'work' ? planned : 0),
   })
+
+  // As séries de back-off seguem a top set que foi mesmo feita, e não a sugerida.
+  const top = plan?.progression_strategy === 'top_set' ? rows.work[0]?.load_kg : undefined
+  const proposed =
+    plan && suggestion
+      ? plannedLoads(plan, top ?? suggestion.load)
+      : last.map((set) => set.load_kg)
 
   /** Chaves estáveis: ao remover uma linha, o que está escrito nas outras não muda de sítio. */
   function keysOf(type: SetType) {
@@ -237,15 +248,20 @@ function ExerciseLog({ session, item, name, logs, exercises, onSwap }: LogProps)
       <div className="flex flex-col gap-1">
         <div className="flex items-start justify-between gap-3">
           <h1 className="text-[22px] leading-tight font-semibold">{name}</h1>
-          {item.slot !== null && !session.ended_at && (
-            <button
-              type="button"
-              onClick={() => setPicking(true)}
-              className="-my-2 min-h-11 shrink-0 px-1 text-sm text-soft underline"
-            >
-              Trocar
-            </button>
-          )}
+          <div className="-my-2 flex shrink-0 gap-2">
+            {item.slot !== null && !session.ended_at && (
+              <button
+                type="button"
+                onClick={() => setPicking(true)}
+                className="min-h-11 px-1 text-sm text-soft underline"
+              >
+                Trocar
+              </button>
+            )}
+            <Link to={`/exercicios/${exercise}/historico`} className={`${link} px-1 underline`}>
+              Histórico
+            </Link>
+          </div>
         </div>
         {plan && (
           <p className="text-[13px] text-muted">
@@ -258,16 +274,16 @@ function ExerciseLog({ session, item, name, logs, exercises, onSwap }: LogProps)
         )}
       </div>
 
-      <p className="rounded-xl border border-line bg-surface p-3.5 text-sm">
+      <SuggestionCard suggestion={suggestion}>
         {last.length ? (
           <>
             Última sessão:{' '}
-            <span className="num text-[17px] font-semibold">{describeSets(last)}</span>
+            <span className="num text-[17px] font-semibold text-ink">{describeSets(last)}</span>
           </>
         ) : (
-          'Ainda não há registos deste exercício.'
+          past && 'Ainda não há registos deste exercício.'
         )}
-      </p>
+      </SuggestionCard>
 
       <table className="w-full table-fixed border-separate border-spacing-0">
         <thead className="text-xs text-muted">
@@ -301,7 +317,7 @@ function ExerciseLog({ session, item, name, logs, exercises, onSwap }: LogProps)
                 number={index + 1}
                 onOptions={() => setEditing({ type, index, key })}
                 {...(type === 'work' && {
-                  load: defaultLoad(index, rows.work, last),
+                  load: defaultLoad(index, rows.work, proposed),
                   lastReps: last[index]?.reps,
                   targetRir:
                     plan && index === plan.sets - 1
