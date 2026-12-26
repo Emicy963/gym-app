@@ -42,9 +42,16 @@ class ExerciseSerializer(serializers.ModelSerializer):
         return value
 
 
+class ProgressionParamsSerializer(serializers.Serializer):
+    """O que cada método aceita. Chaves desconhecidas são ignoradas."""
+
+    backoff_percent = serializers.IntegerField(min_value=10, max_value=15, required=False)
+
+
 class PlannedExerciseSerializer(serializers.ModelSerializer):
     exercise = VisiblePrimaryKeyRelatedField(queryset=Exercise.objects.all())
     progression_strategy = serializers.ChoiceField(PROGRESSION_STRATEGIES, default="double")
+    progression_params = ProgressionParamsSerializer(default=dict)
 
     class Meta:
         model = PlannedExercise
@@ -58,6 +65,7 @@ class PlannedExerciseSerializer(serializers.ModelSerializer):
             "rest_seconds",
             "load_increment",
             "progression_strategy",
+            "progression_params",
         ]
 
     def validate(self, attrs):
@@ -118,7 +126,6 @@ class ProgramSerializer(serializers.ModelSerializer):
             exercises = data.pop("exercises")
             day = TrainingDay(program=program, order=order, **data)
             day.save()
-            # shortcut: recriar perde `progression_params`, ainda fora da API; rever na fase 2.
             day.exercises.all().delete()
             PlannedExercise.objects.bulk_create(
                 PlannedExercise(training_day=day, order=i, **planned)

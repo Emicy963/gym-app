@@ -9,7 +9,7 @@ import { SelectField } from '../components/SelectField'
 import { deleteProgram, saveProgram } from '../db/catalog'
 import type { Program } from '../db/db'
 import { useApp } from '../lib/context'
-import { WEEKDAYS } from '../lib/labels'
+import { STRATEGIES, WEEKDAYS } from '../lib/labels'
 import {
   type Draft,
   type DraftDay,
@@ -300,6 +300,23 @@ function PlannedFields({ item, errors, onChange, onSwap, onRemove, position }: F
           />
         ))}
       </div>
+      <SelectField
+        label="Método de progressão"
+        value={item.progression_strategy}
+        onChange={(event) => onChange({ progression_strategy: event.target.value })}
+        options={Object.entries(STRATEGIES)}
+      />
+      {item.progression_strategy === 'top_set' && (
+        <Field
+          label="Baixar nas séries seguintes (%), de 10 a 15"
+          inputMode="numeric"
+          autoComplete="off"
+          value={item.backoff_percent}
+          onFocus={(event) => event.target.select()}
+          onChange={(event) => onChange({ backoff_percent: event.target.value })}
+          errors={errors('backoff_percent')}
+        />
+      )}
       <div className="flex items-center justify-between gap-2.5">
         {position}
         <button type="button" onClick={onSwap} className={quiet}>

@@ -76,12 +76,25 @@ def test_failed_update_changes_nothing(client, exercise):
         {"target_rir": 11},
         {"load_increment": "0"},
         {"progression_strategy": "magia"},
+        {"progression_params": {"backoff_percent": 9}},
+        {"progression_params": {"backoff_percent": 16}},
+        {"progression_params": "10"},
         {"exercise": 999999},
     ],
 )
 def test_rejects_invalid_planned_exercise(client, exercise, changes):
     assert save(client, day("A", planned(exercise, **changes))).status_code == 400
     assert not Program.objects.exists()
+
+
+def test_progression_params_survive_editing(client, exercise):
+    top_set = planned(
+        exercise, progression_strategy="top_set", progression_params={"backoff_percent": 15, "x": 1}
+    )
+    program = save(client, day("A", top_set, planned(exercise))).json()
+    again = save(client, *program["days"], url=f"{LIST}{program['id']}/").json()
+    params = [e["progression_params"] for e in again["days"][0]["exercises"]]
+    assert params == [{"backoff_percent": 15}, {}]
 
 
 def test_cannot_reference_another_users_exercise_or_day(client, rui, exercise):
@@ -185,6 +198,6 @@ def test_seed_is_complete_and_repeatable(db):
     assert before == [m.objects.count() for m in (Exercise, Program, PlannedExercise)]
     assert Exercise.objects.get(name="Hip thrust").is_archived
     assert Exercise.objects.count() >= 60
-    assert Program.objects.filter(owner=None).count() == 2
+    assert Program.objects.filter(owner=None).count() == 3
     for item in PlannedExercise.objects.all():
         item.full_clean()

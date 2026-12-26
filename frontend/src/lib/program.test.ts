@@ -25,6 +25,7 @@ const PROGRAM: Program = {
           rest_seconds: 150,
           load_increment: '2.50',
           progression_strategy: 'top_set',
+          progression_params: { backoff_percent: 12 },
         },
       ],
     },
@@ -68,6 +69,13 @@ test.each([
   ['load_increment', '100'],
 ] as const)('recusa %s = %j', (field, value) => {
   expect(Object.keys(fromDraft(draftWith({ [field]: value })).errors)).toEqual([`x.${field}`])
+})
+
+test('a descida do back-off só conta no top set', () => {
+  const bad = { backoff_percent: '16' }
+  expect(fromDraft(draftWith(bad)).program.days[0].exercises[0].progression_params).toEqual({})
+  const { errors } = fromDraft(draftWith({ ...bad, progression_strategy: 'top_set' }))
+  expect(Object.keys(errors)).toEqual(['x.backoff_percent'])
 })
 
 test('programa e dias precisam de nome', () => {

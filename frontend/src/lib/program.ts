@@ -1,6 +1,7 @@
 /** Rascunho do editor de programas: tudo em texto, até ser validado ao guardar. */
 import type { PlannedExercise, Program } from '../db/db'
 import { formatDecimal, parseDecimal } from './decimal'
+import { DEFAULT_BACKOFF } from './progression'
 import { parseInteger } from './workout'
 
 /** Os mesmos limites do servidor. */
@@ -18,6 +19,7 @@ export interface DraftExercise {
   rest_seconds: string
   load_increment: string
   progression_strategy: string
+  backoff_percent: string
 }
 
 export interface DraftDay {
@@ -52,6 +54,7 @@ export const newExercise = (exercise: number): DraftExercise => ({
   rest_seconds: '120',
   load_increment: '2,5',
   progression_strategy: 'double',
+  backoff_percent: String(DEFAULT_BACKOFF),
 })
 
 export function toDraft(program: Program): Draft {
@@ -74,6 +77,7 @@ export function toDraft(program: Program): Draft {
         rest_seconds: String(planned.rest_seconds),
         load_increment: formatDecimal(Number(planned.load_increment)),
         progression_strategy: planned.progression_strategy,
+        backoff_percent: String(planned.progression_params?.backoff_percent ?? DEFAULT_BACKOFF),
       })),
     })),
   }
@@ -110,6 +114,10 @@ export function fromDraft(draft: Draft) {
       rest_seconds: integer('rest_seconds', 0, 900),
       load_increment: (increment ?? 0).toFixed(2),
       progression_strategy: item.progression_strategy,
+      progression_params:
+        item.progression_strategy === 'top_set'
+          ? { backoff_percent: integer('backoff_percent', 10, 15) }
+          : {},
     }
   }
 
