@@ -3,6 +3,9 @@ import Dexie, { type Table } from 'dexie'
 /** dirty = por enviar; rejected = o servidor recusou, com o motivo em `errors`. */
 export type SyncState = 'synced' | 'dirty' | 'rejected'
 
+/** Só as de trabalho (`work`) contam para a progressão, o volume e o 1RM. */
+export type SetType = 'warmup' | 'feeder' | 'work'
+
 interface Synced {
   id: string
   client_updated_at: string
@@ -26,7 +29,7 @@ export interface SetLog extends Synced {
   load_kg: number
   reps: number
   rir: number | null
-  is_warmup: boolean
+  set_type: SetType
   performed_at: string
 }
 
@@ -84,6 +87,13 @@ export class GymDb extends Dexie {
       programs: 'id',
       meta: 'key',
     })
+    // A versão 1 só distinguia aquecimentos.
+    this.version(2).upgrade((tx) =>
+      tx.table('sets').toCollection().modify((set) => {
+        set.set_type = set.is_warmup ? 'warmup' : 'work'
+        delete set.is_warmup
+      }),
+    )
   }
 
   /** Quantos itens ainda não estão no servidor. */

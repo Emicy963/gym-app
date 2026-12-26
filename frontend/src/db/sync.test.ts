@@ -1,10 +1,19 @@
 import 'fake-indexeddb/auto'
 
+import Dexie from 'dexie'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { GymDb } from './db'
+import { GymDb, type SetType } from './db'
 import { lastPerformance } from './queries'
-import { addSession, addSet, deleteSession, deleteSet, nextTimestamp, updateSet } from './records'
+import {
+  addSession,
+  addSet,
+  deleteSession,
+  deleteSet,
+  nextTimestamp,
+  removeRow,
+  updateSet,
+} from './records'
 import { fromServer, pull, push, startSync, type SyncStatus } from './sync'
 
 type Item = Record<string, unknown> & { id: string; client_updated_at: string }
@@ -68,7 +77,7 @@ const SET = {
   load_kg: 47.5,
   reps: 10,
   rir: 2,
-  is_warmup: false,
+  set_type: 'work' as SetType,
   performed_at: '2026-12-01T18:05:00.000Z',
 }
 
@@ -221,7 +230,7 @@ test('startSync envia sozinho, avisa da sessão expirada e recupera ao voltar a 
   }
 })
 
-test('última sessão ignora aquecimentos, apagadas, a própria sessão e as futuras', async () => {
+test('última sessão ignora aquecimentos, preparatórias, apagadas, a própria sessão e as futuras', async () => {
   const at = (day: number) => `2026-12-0${day}T18:00:00.000Z`
   const add = async (day: number, changes: Partial<typeof SET> = {}) => {
     const session = await addSession(db, { ...SESSION, started_at: at(day) })
@@ -231,8 +240,8 @@ test('última sessão ignora aquecimentos, apagadas, a própria sessão e as fut
   await add(1, { reps: 8 })
   const second = await add(2, { reps: 9 })
   await addSet(db, { ...SET, session: second, set_number: 2, reps: 7, performed_at: at(2) })
-  await addSet(db, { ...SET, session: second, is_warmup: true, performed_at: at(2) })
-  await add(3, { is_warmup: true })
+  await addSet(db, { ...SET, session: second, set_type: 'warmup', performed_at: at(2) })
+  await add(3, { set_type: 'feeder' })
   await deleteSession(db, await add(4))
   await add(5, { exercise: 2 })
   const current = await add(6)
@@ -240,4 +249,40 @@ test('última sessão ignora aquecimentos, apagadas, a própria sessão e as fut
   const last = await lastPerformance(db, 1, current, at(6))
   expect(last.map((set) => set.reps)).toEqual([9, 7])
   expect(await lastPerformance(db, 99, current, at(6))).toEqual([])
+})
+
+test('remover uma linha apaga a série e renumera as seguintes', async () => {
+  const session = await addSession(db, SESSION)
+  for (const set_number of [1, 2, 4]) await addSet(db, { ...SET, session, set_number, reps: set_number })
+  const logs = await db.sets.orderBy('[exercise+performed_at]').toArray()
+  const byNumber = (n: number) => logs.find((log) => log.set_number === n)
+  await removeRow(db, [byNumber(1), byNumber(2), undefined, byNumber(4)], 1)
+  const left = (await db.sets.toArray()).filter((log) => !log.deleted_at)
+  expect(left.map((log) => [log.reps, log.set_number]).toSorted()).toEqual([
+    [1, 1],
+    [4, 3],
+  ])
+})
+
+test('as séries guardadas pela versão anterior mantêm o tipo', async () => {
+  const old = new Dexie('gym-9999')
+  old.version(1).stores({
+    sessions: 'id, sync, started_at',
+    sets: 'id, sync, session, [exercise+performed_at]',
+    exercises: 'id',
+    programs: 'id',
+    meta: 'key',
+  })
+  const { set_type: _type, ...set } = SET
+  await old.table('sets').bulkAdd([
+    { ...set, id: 'a', sync: 'dirty', is_warmup: true },
+    { ...set, id: 'b', sync: 'dirty', is_warmup: false },
+  ])
+  old.close()
+  const upgraded = new GymDb(9999)
+  expect((await upgraded.sets.toArray()).map((s) => [s.set_type, 'is_warmup' in s])).toEqual([
+    ['warmup', false],
+    ['work', false],
+  ])
+  upgraded.close()
 })

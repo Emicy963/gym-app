@@ -1,3 +1,5 @@
+import type { SetType } from '../db/db'
+
 export const MUSCLES: Record<string, string> = {
   chest: 'Peito',
   back: 'Costas',
@@ -33,6 +35,24 @@ export const ACTIVITY_LEVELS: Record<string, string> = {
   moderate: 'Moderado',
   high: 'Elevado',
   very_high: 'Muito elevado',
+}
+
+export const SET_TYPES: Record<SetType, { name: string; short: string; help: string }> = {
+  warmup: {
+    name: 'Aquecimento',
+    short: 'Aquec.',
+    help: 'Carga leve, para preparar músculos e articulações. Não conta.',
+  },
+  feeder: {
+    name: 'Preparatória',
+    short: 'Prep.',
+    help: 'Feeder set: poucas reps, a subir até à carga de trabalho. Não conta.',
+  },
+  work: {
+    name: 'Série de trabalho',
+    short: 'Série',
+    help: 'A série a sério, perto da falha. É a que conta para a progressão.',
+  },
 }
 
 export const STRATEGIES: Record<string, string> = {

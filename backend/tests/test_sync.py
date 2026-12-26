@@ -44,7 +44,7 @@ def set_item(session, exercise, /, **changes):
         "load_kg": "47.5",
         "reps": 10,
         "rir": 2,
-        "is_warmup": False,
+        "set_type": "work",
         "performed_at": at(1),
         **changes,
     }
@@ -272,3 +272,14 @@ def test_simultaneous_identical_requests_do_not_duplicate_or_fail(client_for):
         thread.join()
     assert codes == [200] * 4
     assert (Session.objects.count(), SetLog.objects.count()) == (1, 1)
+
+
+def test_set_type_is_required_and_stored(client, exercise):
+    session = session_item()
+    feeder = set_item(session, exercise, set_type="feeder")
+    unknown = set_item(session, exercise, set_type="outra")
+    old_client = set_item(session, exercise, is_warmup=True)
+    del old_client["set_type"]
+    result = push(client, [session], [feeder, unknown, old_client])
+    assert statuses(result["sets"]) == ["applied", "rejected", "rejected"]
+    assert [item["set_type"] for item in pull(client)["sets"]] == ["feeder"]

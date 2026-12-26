@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 
-import type { Session, SetLog } from '../db/db'
+import type { Session, SetLog, SetType } from '../db/db'
 import { addSet, deleteSet, updateSet } from '../db/records'
 import { useApp } from '../lib/context'
 import { formatDecimal } from '../lib/decimal'
+import { SET_TYPES } from '../lib/labels'
 import { PARSERS } from '../lib/workout'
 
 type FieldName = keyof typeof PARSERS
@@ -14,7 +15,8 @@ type Props = {
   exercise: number
   number: number
   log?: SetLog
-  warmup?: boolean
+  type: SetType
+  onOptions: () => void
   load?: number
   lastReps?: number
   targetRir?: number
@@ -24,13 +26,14 @@ const show = (value: number | null | undefined) => (value == null ? '' : formatD
 
 /** Uma série. Só existe na base de dados quando está marcada como feita. */
 export function SetRow(props: Props) {
-  const { session, exercise, number, log, warmup = false, load, lastReps, targetRir } = props
+  const { session, exercise, number, log, type, onOptions, load, lastReps, targetRir } = props
   const { db } = useApp()
   const [draft, setDraft] = useState<Draft>({})
   const [invalid, setInvalid] = useState<FieldName>()
   const adding = useRef(false)
   const row = useRef<HTMLTableRowElement>(null)
-  const label = `${warmup ? 'Aquecimento' : 'Série'} ${number}`
+  const work = type === 'work'
+  const label = `${work ? 'Série' : SET_TYPES[type].name} ${number}`
 
   // Um segundo toque antes de a série aparecer não pode criar outra.
   useEffect(() => {
@@ -70,7 +73,7 @@ export function SetRow(props: Props) {
         load_kg,
         reps,
         rir,
-        is_warmup: warmup,
+        set_type: type,
         performed_at: session.ended_at ?? new Date().toISOString(),
       })
       setDraft({})
@@ -119,22 +122,29 @@ export function SetRow(props: Props) {
   return (
     <>
       <tr ref={row} className="*:border-b *:border-line *:px-1 *:py-2">
-        <th
-          scope="row"
-          className={`text-left ${warmup ? 'text-[13px] font-medium text-muted' : 'text-[15px] font-semibold'}`}
-        >
-          {warmup ? 'Aquec.' : number}
+        <th scope="row" className="text-left">
+          <button
+            type="button"
+            aria-label={`Opções: ${label.toLowerCase()}`}
+            onClick={onOptions}
+            className={`flex min-h-11 w-full items-center justify-between ${work ? 'text-[15px] font-semibold' : 'text-[13px] font-medium text-muted'}`}
+          >
+            {work ? number : SET_TYPES[type].short}
+            <span aria-hidden="true" className="px-1 text-base text-muted">
+              ⋮
+            </span>
+          </button>
         </th>
         <td>{input('load_kg', 'carga em kg')}</td>
         <td>{input('reps', 'repetições', lastReps?.toString())}</td>
         <td className="text-center text-xs text-muted">
-          {warmup ? 'não conta' : input('rir', 'RIR', targetRir?.toString())}
+          {!work ? 'não conta' : input('rir', 'RIR', targetRir?.toString())}
         </td>
         <td className="text-center">
           <button
             type="button"
             aria-pressed={Boolean(log)}
-            aria-label={`Marcar ${label.toLowerCase()} como ${warmup ? 'feito' : 'feita'}`}
+            aria-label={`Marcar ${label.toLowerCase()} como ${type === 'warmup' ? 'feito' : 'feita'}`}
             onClick={toggle}
             className="size-11 rounded-[10px] border border-edge text-lg text-muted aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-ground"
           >

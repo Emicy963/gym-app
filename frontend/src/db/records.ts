@@ -44,6 +44,17 @@ export async function deleteSet(db: GymDb, id: string) {
   })
 }
 
+/** Tira a linha `index` e recua o número das seguintes, para não ficar um buraco. */
+export async function removeRow(db: GymDb, rows: (SetLog | undefined)[], index: number) {
+  await db.transaction('rw', db.sets, async () => {
+    const removed = rows[index]
+    if (removed) await deleteSet(db, removed.id)
+    for (const [i, log] of rows.entries()) {
+      if (i > index && log && log.set_number !== i) await updateSet(db, log.id, { set_number: i })
+    }
+  })
+}
+
 export async function deleteSession(db: GymDb, id: string) {
   await db.transaction('rw', db.sessions, db.sets, async () => {
     const deleted_at = new Date().toISOString()

@@ -112,3 +112,60 @@ test('é instalável', async ({ page, request }) => {
     expect((await request.get(icon.src)).headers()['content-type']).toBe('image/png')
   }
 })
+
+test('tipos de série, remover linhas e saltar o descanso', async ({ page }) => {
+  page.on('dialog', (dialog) => dialog.accept())
+  await register(page, 'series@example.com')
+  await useTemplate(page, 'Alto volume · 5 dias')
+  await startOtherDay(page)
+  const rows = page.getByRole('button', { name: /^Opções: série/ })
+  await expect(rows.first()).toBeVisible()
+  const planned = await rows.count()
+
+  const add = async (type: RegExp) => {
+    await page.getByRole('button', { name: '+ Adicionar série' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: type }).click()
+  }
+  await add(/^Preparatória/)
+  await add(/^Série de trabalho/)
+  await expect(rows).toHaveCount(planned + 1)
+  await expect(page.getByLabel('Preparatória 1, repetições')).toBeVisible()
+
+  // Remover a 2 não pode mexer no que está escrito na 3.
+  await page.getByLabel('Série 3, repetições').fill('7')
+  await page.getByRole('button', { name: 'Opções: série 2' }).click()
+  await page.getByRole('button', { name: 'Remover esta série' }).click()
+  await expect(rows).toHaveCount(planned)
+  await expect(page.getByLabel('Série 2, repetições')).toHaveValue('7')
+
+  await logSet(page, 1, '40', '10')
+  await logSet(page, 2, '40', '7')
+  const rest = page.getByRole('region', { name: 'Descanso' })
+  await rest.getByRole('button', { name: 'Saltar descanso' }).click()
+  await expect(rest).toBeHidden()
+
+  // Uma série já feita também muda de tipo, e a seguinte recua.
+  await page.getByRole('button', { name: 'Opções: série 1' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /^Aquecimento/ }).click()
+  await expect(page.getByLabel('Aquecimento 1, carga em kg')).toHaveValue('40')
+  await expect(page.getByLabel('Série 1, repetições')).toHaveValue('7')
+  await expect(rows).toHaveCount(planned - 1)
+
+  await page.reload()
+  await expect(page.getByLabel('Aquecimento 1, repetições')).toHaveValue('10')
+  await expect(page.getByLabel('Série 1, repetições')).toHaveValue('7')
+})
+
+test('o descanso para quando chega ao tempo', async ({ page }) => {
+  await page.clock.install()
+  await register(page, 'descanso@example.com')
+  await useTemplate(page, 'Alto volume · 5 dias')
+  await startOtherDay(page)
+  await logSet(page, 1, '40', '10')
+  const rest = page.getByRole('region', { name: 'Descanso' })
+  await page.clock.fastForward('10:00')
+  await expect(rest).toContainText('Descanso feito. Próxima série.')
+  const [shown, target] = (await rest.locator('.num').innerText()).split(' / ')
+  expect(shown).toBe(target)
+  await expect(rest.getByRole('button')).toHaveCount(0)
+})

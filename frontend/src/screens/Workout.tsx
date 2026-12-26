@@ -3,13 +3,14 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { ExercisePicker } from '../components/ExercisePicker'
+import { SetDialog } from '../components/SetDialog'
 import { SetRow } from '../components/SetRow'
-import type { Exercise, Session, SetLog } from '../db/db'
+import type { Exercise, Session, SetLog, SetType } from '../db/db'
 import { lastPerformance, readSwaps, swapExercise } from '../db/queries'
-import { deleteSession, updateSession } from '../db/records'
+import { deleteSession, removeRow, updateSession, updateSet } from '../db/records'
 import { useApp } from '../lib/context'
 import { clock, shortDate } from '../lib/dates'
-import { STRATEGIES } from '../lib/labels'
+import { SET_TYPES, STRATEGIES } from '../lib/labels'
 import {
   defaultLoad,
   describeSets,
@@ -181,7 +182,11 @@ type LogProps = {
 function ExerciseLog({ session, item, name, logs, exercises, onSwap }: LogProps) {
   const { db } = useApp()
   const { exercise, plan } = item
-  const [extra, setExtra] = useState({ warmup: 0, work: 0 })
+  // Linhas a mais (ou a menos) do que o plano, e as chaves das que foram removidas.
+  const [extra, setExtra] = useState({ warmup: 0, feeder: 0, work: 0 })
+  const [removed, setRemoved] = useState<string[]>([])
+  const [editing, setEditing] = useState<{ type: SetType; index: number; key: string }>()
+  const [adding, setAdding] = useState(false)
   const [picking, setPicking] = useState(false)
   const last =
     useLiveQuery(
@@ -191,13 +196,41 @@ function ExerciseLog({ session, item, name, logs, exercises, onSwap }: LogProps)
 
   // Num treino já terminado só se corrige: não se mostram séries por fazer.
   const planned = session.ended_at ? 0 : (plan?.sets ?? 0)
-  const work = logs.filter((log) => !log.is_warmup)
-  const warmups = toRows(
-    logs.filter((log) => log.is_warmup),
-    extra.warmup,
-  )
-  const rows = toRows(work, planned + extra.work)
-  const base = { session, exercise }
+  const rowsOf = (type: SetType) =>
+    toRows(
+      logs.filter((log) => log.set_type === type),
+      extra[type] + (type === 'work' ? planned : 0),
+    )
+  const rows = { warmup: rowsOf('warmup'), feeder: rowsOf('feeder'), work: rowsOf('work') }
+  const resized = (type: SetType, by: 1 | -1) => ({
+    [type]: rows[type].length + by - (type === 'work' ? planned : 0),
+  })
+
+  /** Chaves estáveis: ao remover uma linha, o que está escrito nas outras não muda de sítio. */
+  function keysOf(type: SetType) {
+    const keys: string[] = []
+    for (let n = 0; keys.length < rows[type].length; n++) {
+      if (!removed.includes(`${type}${n}`)) keys.push(`${type}${n}`)
+    }
+    return keys
+  }
+
+  async function changeRow(to?: SetType) {
+    if (!editing || to === editing.type) return setEditing(undefined)
+    const { type, index, key } = editing
+    const log = rows[type][index]
+    setEditing(undefined)
+    if (to && log) {
+      await removeRow(db, rows[type].with(index, undefined), index)
+      await updateSet(db, log.id, {
+        set_type: to,
+        set_number: rows[to].length + 1,
+        ...(to !== 'work' && { rir: null }),
+      })
+    } else await removeRow(db, rows[type], index)
+    setRemoved([...removed, key])
+    setExtra({ ...extra, ...resized(type, -1), ...(to && resized(to, 1)) })
+  }
 
   return (
     <>
@@ -257,45 +290,57 @@ function ExerciseLog({ session, item, name, logs, exercises, onSwap }: LogProps)
           </tr>
         </thead>
         <tbody>
-          {warmups.map((log, i) => (
-            <SetRow key={`w${i}`} {...base} log={log} number={i + 1} warmup />
-          ))}
-          {rows.map((log, i) => (
-            <SetRow
-              key={i}
-              {...base}
-              log={log}
-              number={i + 1}
-              load={defaultLoad(i, rows, last)}
-              lastReps={last[i]?.reps}
-              targetRir={
-                plan
-                  ? i === plan.sets - 1
-                    ? (plan.target_rir_last ?? plan.target_rir)
-                    : plan.target_rir
-                  : undefined
-              }
-            />
-          ))}
+          {(['warmup', 'feeder', 'work'] as const).flatMap((type) =>
+            keysOf(type).map((key, index) => (
+              <SetRow
+                key={key}
+                session={session}
+                exercise={exercise}
+                type={type}
+                log={rows[type][index]}
+                number={index + 1}
+                onOptions={() => setEditing({ type, index, key })}
+                {...(type === 'work' && {
+                  load: defaultLoad(index, rows.work, last),
+                  lastReps: last[index]?.reps,
+                  targetRir:
+                    plan && index === plan.sets - 1
+                      ? (plan.target_rir_last ?? plan.target_rir)
+                      : plan?.target_rir,
+                })}
+              />
+            )),
+          )}
         </tbody>
       </table>
 
-      <div className="flex gap-2.5">
-        <button
-          type="button"
-          onClick={() => setExtra({ ...extra, warmup: warmups.length + 1 })}
-          className="min-h-11 flex-1 rounded-lg border border-line text-sm text-soft"
-        >
-          + Aquecimento
-        </button>
-        <button
-          type="button"
-          onClick={() => setExtra({ ...extra, work: rows.length + 1 - planned })}
-          className="min-h-11 flex-1 rounded-lg border border-line text-sm text-soft"
-        >
-          + Série
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={() => setAdding(true)}
+        className="min-h-11 rounded-lg border border-line text-sm text-soft"
+      >
+        + Adicionar série
+      </button>
+
+      {adding && (
+        <SetDialog
+          title="Adicionar série"
+          onPick={(type) => {
+            setAdding(false)
+            setExtra({ ...extra, ...resized(type, 1) })
+          }}
+          onClose={() => setAdding(false)}
+        />
+      )}
+      {editing && (
+        <SetDialog
+          title={`${editing.type === 'work' ? 'Série' : SET_TYPES[editing.type].name} ${editing.index + 1}`}
+          current={editing.type}
+          onPick={changeRow}
+          onRemove={() => changeRow()}
+          onClose={() => setEditing(undefined)}
+        />
+      )}
 
       {picking && (
         <ExercisePicker
@@ -316,7 +361,8 @@ function ExerciseLog({ session, item, name, logs, exercises, onSwap }: LogProps)
 /** Conta desde a última série registada, por isso resiste ao ecrã bloqueado e a recarregar. */
 function RestTimer({ logs, items }: { logs: SetLog[]; items: WorkoutItem[] }) {
   const [now, setNow] = useState(Date.now)
-  const latest = logs.findLast((log) => !log.is_warmup)
+  const [skipped, setSkipped] = useState<string>()
+  const latest = logs.findLast((log) => log.set_type === 'work')
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000)
@@ -324,9 +370,10 @@ function RestTimer({ logs, items }: { logs: SetLog[]; items: WorkoutItem[] }) {
   }, [])
 
   const target = items.find((item) => item.exercise === latest?.exercise)?.plan?.rest_seconds
-  if (!latest || !target) return null
+  if (!latest || !target || latest.id === skipped) return null
   const elapsed = Math.max(0, Math.floor((now - Date.parse(latest.performed_at)) / 1000))
   if (elapsed > 15 * 60) return null
+  const done = elapsed >= target
 
   return (
     <section
@@ -334,11 +381,11 @@ function RestTimer({ logs, items }: { logs: SetLog[]; items: WorkoutItem[] }) {
       className="flex flex-col gap-2 rounded-xl border border-line bg-surface px-3.5 py-3"
     >
       <p className="flex items-baseline justify-between">
-        <span className="text-[13px] text-soft">
-          {elapsed < target ? 'Descanso' : 'Descanso feito'}
+        <span className={done ? 'font-semibold' : 'text-[13px] text-soft'}>
+          {done ? 'Descanso feito. Próxima série.' : 'Descanso'}
         </span>
         <span className="num text-[22px] font-semibold">
-          {clock(elapsed)} <span className="text-[15px] text-muted">/ {clock(target)}</span>
+          {clock(Math.min(elapsed, target))} <span className="text-[15px] text-muted">/ {clock(target)}</span>
         </span>
       </p>
       <div className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true">
@@ -347,6 +394,15 @@ function RestTimer({ logs, items }: { logs: SetLog[]; items: WorkoutItem[] }) {
           style={{ width: `${Math.min(100, (elapsed / target) * 100)}%` }}
         />
       </div>
+      {!done && (
+        <button
+          type="button"
+          onClick={() => setSkipped(latest.id)}
+          className="min-h-11 rounded-lg border border-edge text-sm font-semibold"
+        >
+          Saltar descanso
+        </button>
+      )}
     </section>
   )
 }

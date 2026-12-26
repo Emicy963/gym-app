@@ -40,7 +40,7 @@ export function Today() {
     return {
       program,
       sessions: all.filter((s) => !s.deleted_at),
-      sets: sets.filter((s) => !s.deleted_at && !s.is_warmup),
+      sets: sets.filter((s) => !s.deleted_at && s.set_type === 'work'),
     }
   }, [db])
   if (!data) return null

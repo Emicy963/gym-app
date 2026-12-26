@@ -17,6 +17,7 @@
 - `ProgramTemplate` não é um modelo: é um `Program` com `owner = null`.
 - `PlannedExercise` tem também `rest_seconds` e `target_rir_last`.
 - `Session` e `SetLog` têm também `client_updated_at` e `deleted_at` (apagar é marcar).
+- `SetLog.set_type` substitui `is_warmup` (pedido do fundador, depois de testar a fase 1).
 - Inputs do ecrã de registo com 44 px (o mockup tem 40).
 - Na fase 1, o cartão de sugestão mostra só a última sessão.
 - Auth: sessão + CSRF, com o frontend servido no mesmo domínio.
@@ -91,14 +92,14 @@ O primeiro utilizador é o próprio fundador, em preparação para a sua primeir
 - `Exercise`: nome, grupo muscular primário, secundários, equipamento, `owner` (null = catálogo global)
 - `Program` → `TrainingDay` (dia da semana, nome, ordem) → `PlannedExercise` (exercício, ordem, séries, `rep_min`, `rep_max`, `target_rir`, `progression_strategy`, `progression_params` JSON, incremento de carga)
 - `ProgramTemplate`: programas públicos clonáveis
-- `Session` (UUID, data, `TrainingDay`, início, fim) → `SetLog` (UUID, exercício, nº da série, carga, reps, RIR, `is_warmup`)
+- `Session` (UUID, data, `TrainingDay`, início, fim) → `SetLog` (UUID, exercício, nº da série, carga, reps, RIR, `set_type`)
 - `BodyMetric`: data, peso, cintura, peito, braço, coxa, ombros, fotos opcionais
 - `Phase`: tipo, início, fim, ritmo alvo
 - `NutritionTarget`: kcal, proteína, hidratos, gordura por fase/semana, com histórico de ajustes e o motivo de cada um
 
 ## 6. Regras de domínio
 
-**Séries de aquecimento** (`is_warmup=True`) são registadas, mas ignoradas pelo motor de progressão, pelo volume e pelo 1RM.
+**Tipo de série** (`set_type`): `warmup` (aquecimento), `feeder` (preparatória, ou *feeder set*: poucas reps, a subir até à carga de trabalho) e `work` (de trabalho). Só as de trabalho contam para o motor de progressão, o volume e o 1RM.
 
 **Dupla progressão** (por defeito):
 - Carga fixa em todas as séries de trabalho.

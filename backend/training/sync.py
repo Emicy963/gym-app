@@ -51,7 +51,7 @@ class SetLogSerializer(serializers.ModelSerializer):
             "load_kg",
             "reps",
             "rir",
-            "is_warmup",
+            "set_type",
             "performed_at",
         ]
 

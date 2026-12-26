@@ -10,7 +10,7 @@ export async function lastPerformance(
   before: string,
 ): Promise<SetLog[]> {
   const counts = (set: SetLog) =>
-    !set.deleted_at && !set.is_warmup && set.session !== sessionId
+    !set.deleted_at && set.set_type === 'work' && set.session !== sessionId
   const latest = await db.sets
     .where('[exercise+performed_at]')
     .between([exercise, Dexie.minKey], [exercise, before])

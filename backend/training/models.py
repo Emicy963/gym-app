@@ -37,6 +37,14 @@ class Equipment(models.TextChoices):
     OTHER = "other", "Outro"
 
 
+class SetType(models.TextChoices):
+    """Só as de trabalho contam para a progressão, o volume e o 1RM."""
+
+    WARMUP = "warmup", "Aquecimento"
+    FEEDER = "feeder", "Preparatória"
+    WORK = "work", "De trabalho"
+
+
 class Exercise(models.Model):
     OWNER_PATH = "owner"
 
@@ -288,7 +296,8 @@ class SetLog(SyncedModel):
     rir = models.PositiveSmallIntegerField(
         "RIR", null=True, blank=True, validators=[MaxValueValidator(10)]
     )
-    is_warmup = models.BooleanField("aquecimento", default=False)
+    # Sem valor por defeito: um cliente antigo, que não o envia, é recusado em vez de contar mal.
+    set_type = models.CharField("tipo", max_length=10, choices=SetType)
     performed_at = models.DateTimeField("feita em")
 
     class Meta:
