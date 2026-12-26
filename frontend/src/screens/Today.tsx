@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
+import { HistoryLinks } from '../components/HistoryLinks'
 import type { TrainingDay } from '../db/db'
 import { addSession } from '../db/records'
 import type { SyncStatus } from '../db/sync'
@@ -10,7 +11,7 @@ import { useApp } from '../lib/context'
 import { localDate, mondayOf, shortDate, weekday } from '../lib/dates'
 import { ACTIONS, WEEKDAYS } from '../lib/labels'
 import { formatDecimal } from '../lib/decimal'
-import { workoutItems } from '../lib/workout'
+import { countSets, workoutItems } from '../lib/workout'
 import { card, page, primary, secondary, title } from '../lib/styles'
 
 const STATUS_TEXT: Record<SyncStatus, string> = {
@@ -152,10 +153,11 @@ export function Today() {
       )}
 
       {finished.length > 0 && (
-        <section aria-labelledby="recent" className="flex flex-col gap-2">
-          <h2 id="recent" className="font-semibold">
-            Últimos treinos
+        <section aria-labelledby="history" className="flex flex-col gap-2">
+          <h2 id="history" className="font-semibold">
+            Histórico
           </h2>
+          <HistoryLinks />
           <ul className="flex flex-col divide-y divide-line">
             {finished.slice(0, 5).map((session) => (
               <li key={session.id}>
@@ -200,7 +202,7 @@ function DayPlan({ day }: { day: TrainingDay }) {
     <ul aria-label="Exercícios de hoje" className="divide-y divide-line">
       {rows?.map(({ exercise, plan, name, suggestion }) => (
         <li key={exercise} className="flex items-center justify-between gap-3 py-2">
-          <p className="flex flex-col">
+          <Link to={`/exercicios/${exercise}/historico`} className="flex min-h-11 flex-1 flex-col">
             <span>{name}</span>
             <span className="text-sm text-muted">
               {plan.sets} × {plan.rep_min}–{plan.rep_max}
@@ -209,7 +211,7 @@ function DayPlan({ day }: { day: TrainingDay }) {
             {suggestion?.stalled && (
               <span className="text-sm text-target">Reps a descer há 2 sessões</span>
             )}
-          </p>
+          </Link>
           {suggestion && suggestion.load > 0 && (
             <span
               className={`num shrink-0 text-xl font-semibold ${suggestion.action === 'up' ? 'text-accent' : ''}`}
@@ -222,8 +224,6 @@ function DayPlan({ day }: { day: TrainingDay }) {
     </ul>
   )
 }
-
-const countSets = (count: number) => (count === 1 ? '1 série' : `${count} séries`)
 
 function SyncPanel() {
   const { db, status, syncNow, login } = useApp()

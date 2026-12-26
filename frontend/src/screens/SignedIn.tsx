@@ -11,6 +11,7 @@ import { AuthScreen } from './AuthScreen'
 import { ExerciseForm } from './ExerciseForm'
 import { ExerciseHistory } from './ExerciseHistory'
 import { Exercises } from './Exercises'
+import { History } from './History'
 import { Profile } from './Profile'
 import { ProgramEditor } from './ProgramEditor'
 import { Programs } from './Programs'
@@ -22,6 +23,7 @@ const router = createBrowserRouter([
     element: <Layout />,
     children: [
       { path: '/', element: <Today /> },
+      { path: '/historico', element: <History /> },
       { path: '/programas', element: <Programs /> },
       { path: '/exercicios', element: <Exercises /> },
       { path: '/perfil', element: <Profile /> },

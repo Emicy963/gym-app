@@ -55,6 +55,8 @@ export function defaultLoad(
   return previous?.load_kg ?? proposed.at(-1)
 }
 
+export const countSets = (count: number) => (count === 1 ? '1 série' : `${count} séries`)
+
 export function describeSets(sets: SetLog[]): string {
   const [first] = sets
   if (sets.every((set) => set.load_kg === first.load_kg))

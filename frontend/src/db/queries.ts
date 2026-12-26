@@ -41,6 +41,25 @@ export async function exerciseHistory(
     }))
 }
 
+/** Os treinos terminados, com as séries de trabalho de cada um. O mais recente primeiro. */
+export async function trainingHistory(db: GymDb): Promise<Performance[]> {
+  const [sessions, logs] = await Promise.all([
+    db.sessions.orderBy('started_at').reverse().toArray(),
+    db.sets.filter((set) => !set.deleted_at && set.set_type === 'work').toArray(),
+  ])
+  const history = new Map(
+    sessions
+      .filter((session) => session.ended_at && !session.deleted_at)
+      .map((session) => [session.id, { session, sets: [] as SetLog[] }]),
+  )
+  // Pelo número e só depois pela hora: corrigir uma série antiga não a tira do sítio.
+  for (const set of logs.toSorted(
+    (a, b) => a.set_number - b.set_number || a.performed_at.localeCompare(b.performed_at),
+  ))
+    history.get(set.session)?.sets.push(set)
+  return [...history.values()]
+}
+
 /** Tira os dias em que o plano pede outra faixa de reps: as cargas não se comparam. */
 export function sameRange(
   history: Performance[],

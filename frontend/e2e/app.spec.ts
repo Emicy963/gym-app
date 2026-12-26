@@ -201,6 +201,21 @@ test('a sugestão sobe a carga no treino seguinte, sem rede, e o histórico most
   await expect(page.getByRole('region', { name: '1RM estimado' })).toContainText('84 kg')
   await page.getByRole('button', { name: '‹ Voltar' }).click()
   await expect(suggestion).toBeVisible()
+
+  // O mesmo histórico, a partir de Hoje: o treino, o músculo e o exercício.
+  await page.getByRole('link', { name: '‹ Hoje' }).click()
+  await page.getByRole('link', { name: 'Músculos' }).click()
+  await expect(page.getByRole('list', { name: 'Músculos' }).getByRole('link')).toHaveCount(1)
+  await page.getByRole('list', { name: 'Músculos' }).getByRole('link').click()
+  await expect(page.getByRole('list', { name: 'Sessões' })).toContainText('60 kg × 12')
+  await page.getByRole('list', { name: 'Sessões' }).getByRole('link').click()
+  await expect(page.getByRole('region', { name: '1RM estimado' })).toContainText('84 kg')
+  await page.getByRole('button', { name: '‹ Voltar' }).click()
+  const views = page.getByRole('navigation', { name: 'Ver histórico por' })
+  await views.getByRole('link', { name: 'Exercícios' }).click()
+  await expect(page.getByRole('list', { name: 'Exercícios' })).toContainText('60 kg × 12')
+  await views.getByRole('link', { name: 'Treinos' }).click()
+  await expect(page.getByRole('list', { name: 'Treinos' }).getByRole('link')).toHaveCount(1)
 })
 
 test('escolher top set no editor grava a descida do back-off', async ({ page }) => {
