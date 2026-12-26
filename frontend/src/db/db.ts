@@ -53,6 +53,8 @@ export interface PlannedExercise {
   rest_seconds: number
   load_increment: string
   progression_strategy: string
+  /** Falta nos programas guardados neste aparelho antes da fase 2. */
+  progression_params?: { backoff_percent?: number }
 }
 
 export interface TrainingDay {
