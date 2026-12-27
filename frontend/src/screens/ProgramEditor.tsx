@@ -93,7 +93,7 @@ function Editor({ program }: { program?: Program }) {
 
   function pick(exercise: number) {
     const day = draft.days.find((each) => each.key === picking?.day)
-    if (day && picking?.item) setItem(day, picking.item.key, { exercise })
+    if (day && picking?.item) setItem(day, picking.item.key, { exercise, notes: '' })
     else if (day) {
       const added = newExercise(exercise)
       setDay(day.key, { exercises: [...day.exercises, added] })
@@ -317,6 +317,13 @@ function PlannedFields({ item, errors, onChange, onSwap, onRemove, position }: F
           errors={errors('backoff_percent')}
         />
       )}
+      <Field
+        label="Nota"
+        autoComplete="off"
+        maxLength={200}
+        value={item.notes}
+        onChange={(event) => onChange({ notes: event.target.value })}
+      />
       <div className="flex items-center justify-between gap-2.5">
         {position}
         <button type="button" onClick={onSwap} className={quiet}>

@@ -88,12 +88,14 @@ type TemplatesProps = {
 }
 
 const ANY: [string, string] = ['', 'Tanto faz']
+const PAGE = 10
 
 /** Quem ainda não tem divisão de treino encontra a sua pela experiência, pelos dias e pelo foco. */
 function Templates({ templates, names, busy, onUse }: TemplatesProps) {
   const [level, setLevel] = useState('')
   const [days, setDays] = useState('')
   const [focus, setFocus] = useState('')
+  const [shown, setShown] = useState(PAGE)
   const order = Object.keys(LEVELS)
   const counts = [...new Set(templates.map((each) => each.days.length))].toSorted((a, b) => a - b)
   const found = templates
@@ -101,13 +103,11 @@ function Templates({ templates, names, busy, onUse }: TemplatesProps) {
       (each) =>
         (!level || each.level === level) &&
         (!focus || each.focus === focus) &&
-        (!days || each.days.length <= Number(days)),
+        (!days || each.days.length === Number(days)),
     )
-    // Com um limite de dias, primeiro o que mais o aproveita.
     .toSorted(
       (a, b) =>
-        order.indexOf(a.level) - order.indexOf(b.level) ||
-        (days ? b.days.length - a.days.length : a.days.length - b.days.length),
+        order.indexOf(a.level) - order.indexOf(b.level) || a.days.length - b.days.length,
     )
 
   return (
@@ -124,7 +124,7 @@ function Templates({ templates, names, busy, onUse }: TemplatesProps) {
             label="Dias por semana"
             value={days}
             onChange={(event) => setDays(event.target.value)}
-            options={[ANY, ...counts.map((n): [string, string] => [String(n), `Até ${n}`])]}
+            options={[ANY, ...counts.map((n): [string, string] => [String(n), `${n} dias`])]}
           />
         </div>
         <SelectField
@@ -135,11 +135,11 @@ function Templates({ templates, names, busy, onUse }: TemplatesProps) {
         />
         <p className="text-sm text-muted">
           {found.length
-            ? 'Treinas há menos de 6 meses? Escolhe Iniciante. Podes mudar tudo depois de o usares.'
-            : 'Nenhum junta estas escolhas. Experimenta outro foco ou mais dias.'}
+            ? `${found.length} de ${templates.length} templates. Treinas há menos de 6 meses? Escolhe Iniciante.`
+            : 'Nenhum junta estas escolhas. Experimenta outro foco ou outros dias.'}
         </p>
       </section>
-      {found.map((template) => (
+      {found.slice(0, shown).map((template) => (
         <section key={template.id} aria-label={`Template ${template.name}`} className={card}>
           <h3 className="text-lg font-semibold">{template.name}</h3>
           <p className="text-sm text-muted">
@@ -157,6 +157,11 @@ function Templates({ templates, names, busy, onUse }: TemplatesProps) {
           </button>
         </section>
       ))}
+      {found.length > shown && (
+        <button type="button" onClick={() => setShown(shown + PAGE)} className={secondary}>
+          Mostrar mais
+        </button>
+      )}
     </>
   )
 }

@@ -115,6 +115,8 @@ export interface PlannedExercise {
   progression_strategy: string
   /** Falta nos programas guardados neste aparelho antes da fase 2. */
   progression_params?: { backoff_percent?: number }
+  /** Falta nos programas guardados neste aparelho antes de haver notas. */
+  notes?: string
 }
 
 export interface TrainingDay {

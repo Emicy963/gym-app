@@ -120,6 +120,11 @@ export const FOCUSES: Record<string, string> = {
   balanced: 'Corpo equilibrado',
   glutes: 'Glúteos e pernas',
   v_taper: 'Shape em V (Classic)',
+  upper: 'Tronco e braços',
+  strength: 'Força e hipertrofia',
+  low_volume: 'Baixo volume',
+  home: 'Em casa, com halteres',
+  special: 'Braços ou pernas em atraso',
 }
 
 export const WEEKDAYS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo']

@@ -66,6 +66,7 @@ class PlannedExerciseSerializer(serializers.ModelSerializer):
             "load_increment",
             "progression_strategy",
             "progression_params",
+            "notes",
         ]
 
     def validate(self, attrs):

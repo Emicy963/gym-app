@@ -6,6 +6,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from training.models import Exercise, PlannedExercise, Program, TrainingDay
+from training.template_catalog import build
 
 # nome, músculo primário, secundários, equipamento
 EXERCISES = [
@@ -78,8 +79,25 @@ EXERCISES = [
     ("Crunch na polia", "abs", "", "cable"),
     ("Elevação de pernas suspenso", "abs", "", "bodyweight"),
     ("Prancha", "abs", "", "bodyweight"),
+    ("Flexões com pés elevados", "chest", "triceps front_delts", "bodyweight"),
+    ("Supino no chão com halteres", "chest", "triceps front_delts", "dumbbell"),
+    ("Remada sentada na polia com pegada aberta", "back", "rear_delts biceps", "cable"),
+    ("Remada curvada com halteres", "back", "rear_delts biceps", "dumbbell"),
+    ("Aberturas invertidas com halteres", "rear_delts", "", "dumbbell"),
+    ("Curl concentrado", "biceps", "", "dumbbell"),
+    ("Extensão de tríceps na polia com corda", "triceps", "", "cable"),
+    ("Flexões com pegada fechada", "triceps", "chest front_delts", "bodyweight"),
+    ("Agachamento no Smith", "quads", "glutes", "smith"),
+    ("Peso morto romeno unilateral com halter", "hamstrings", "glutes", "dumbbell"),
+    ("Subidas ao banco com halteres", "glutes", "quads", "dumbbell"),
+    ("Hip thrust unilateral", "glutes", "hamstrings", "bodyweight"),
+    ("Ponte de glúteos com halter", "glutes", "hamstrings", "dumbbell"),
+    ("Hiperextensão a 45° para glúteos", "glutes", "hamstrings back", "machine"),
+    ("Gémeos unilateral com halter", "calves", "", "dumbbell"),
+    ("Crunch no chão", "abs", "", "bodyweight"),
 ]
 
+# Os primeiros templates. Os do catálogo estão em `training/template_catalog.py`.
 # dia: (nome, dia da semana, [(exercício, séries, rep_min, rep_max, descanso)])
 # fmt: off
 TEMPLATES = [
@@ -191,7 +209,7 @@ TEMPLATES = [
         "name": "Baixo volume · 4 dias",
         "description": "Poucas séries, muito perto da falha, com cada músculo treinado 2 vezes.",
         "level": "intermediate",
-        "focus": "balanced",
+        "focus": "low_volume",
         "rir": (1, 0),
         "days": [
             ("Tronco A", 0, [
@@ -229,320 +247,28 @@ TEMPLATES = [
             ]),
         ],
     },
-    {
-        "name": "Corpo inteiro · 2 dias",
-        "description": "Para começar com pouco tempo: o corpo todo em 2 treinos, com máquinas e "
-        "exercícios fáceis de aprender.",
-        "level": "beginner",
-        "focus": "balanced",
-        "rir": (3, 2),
-        "days": [
-            ("Corpo inteiro A", 0, [
-                ("Prensa de pernas", 3, 8, 12, 120),
-                ("Supino na máquina", 3, 8, 12, 120),
-                ("Puxada com pegada neutra", 3, 8, 12, 120),
-                ("Flexão de pernas deitado", 2, 10, 15, 90),
-                ("Elevação lateral com halteres", 2, 12, 15, 60),
-                ("Gémeos na prensa", 2, 10, 15, 60),
-                ("Crunch na polia", 2, 10, 15, 60),
-            ]),
-            ("Corpo inteiro B", 3, [
-                ("Peso morto romeno com halteres", 3, 8, 12, 120),
-                ("Supino inclinado com halteres", 3, 8, 12, 120),
-                ("Remada sentada na polia", 3, 8, 12, 120),
-                ("Extensão de pernas", 2, 10, 15, 90),
-                ("Hip thrust", 2, 8, 12, 120),
-                ("Curl com halteres", 2, 8, 12, 60),
-                ("Extensão de tríceps na polia", 2, 10, 15, 60),
-            ]),
-        ],
-    },
-    {
-        "name": "Corpo inteiro · 3 dias",
-        "description": "O melhor ponto de partida para a maioria: peito, costas e pernas 3 vezes por "
-        "semana, longe da falha, para aprender os movimentos.",
-        "level": "beginner",
-        "focus": "balanced",
-        "rir": (3, 2),
-        "days": [
-            ("Corpo inteiro A", 0, [
-                ("Prensa de pernas", 3, 8, 12, 120),
-                ("Supino na máquina", 3, 8, 12, 120),
-                ("Puxada com pegada neutra", 3, 8, 12, 120),
-                ("Flexão de pernas sentado", 2, 10, 15, 90),
-                ("Elevação lateral com halteres", 2, 12, 15, 60),
-                ("Crunch na polia", 2, 10, 15, 60),
-            ]),
-            ("Corpo inteiro B", 2, [
-                ("Peso morto romeno com halteres", 3, 8, 12, 120),
-                ("Remada com apoio no peito", 3, 8, 12, 120),
-                ("Press de ombros com halteres", 2, 8, 12, 120),
-                ("Hip thrust", 3, 8, 12, 120),
-                ("Extensão de pernas", 2, 10, 15, 90),
-                ("Curl com halteres", 2, 8, 12, 60),
-                ("Gémeos em pé na máquina", 2, 10, 15, 60),
-            ]),
-            ("Corpo inteiro C", 4, [
-                ("Hack squat", 3, 8, 12, 120),
-                ("Supino inclinado com halteres", 3, 8, 12, 120),
-                ("Remada sentada na polia", 3, 8, 12, 120),
-                ("Flexão de pernas deitado", 2, 10, 15, 90),
-                ("Elevação lateral na polia", 2, 12, 15, 60),
-                ("Extensão de tríceps na polia", 2, 10, 15, 60),
-                ("Gémeos sentado", 2, 12, 15, 60),
-            ]),
-        ],
-    },
-    {
-        "name": "Halteres em casa · 3 dias",
-        "description": "Só com halteres e um banco. O corpo todo em 3 treinos, para quem não tem "
-        "ginásio.",
-        "level": "beginner",
-        "focus": "balanced",
-        "rir": (2, 1),
-        "days": [
-            ("Casa A", 0, [
-                ("Agachamento goblet", 3, 10, 15, 120),
-                ("Supino plano com halteres", 3, 8, 12, 120),
-                ("Remada com halter", 3, 8, 12, 90),
-                ("Elevação lateral com halteres", 3, 12, 20, 60),
-                ("Extensão de tríceps com halter", 3, 10, 15, 60),
-            ]),
-            ("Casa B", 2, [
-                ("Peso morto romeno com halteres", 3, 8, 12, 120),
-                ("Press de ombros com halteres", 3, 8, 12, 120),
-                ("Pullover com halter", 3, 10, 15, 90),
-                ("Hip thrust com halter", 3, 10, 15, 90),
-                ("Curl com halteres", 3, 8, 12, 60),
-                ("Gémeos em pé com halteres", 3, 12, 20, 60),
-            ]),
-            ("Casa C", 4, [
-                ("Agachamento búlgaro", 3, 8, 12, 120),
-                ("Supino inclinado com halteres", 3, 8, 12, 120),
-                ("Remada com halter", 3, 10, 15, 90),
-                ("Peso morto romeno com halteres", 2, 10, 15, 120),
-                ("Elevação lateral com halteres", 2, 12, 20, 60),
-                ("Curl martelo", 2, 10, 15, 60),
-            ]),
-        ],
-    },
-    {
-        "name": "Upper e lower · 4 dias",
-        "description": "O passo a seguir ao corpo inteiro: 2 treinos de tronco e 2 de pernas, com cada"
-        " músculo 2 vezes por semana.",
-        "level": "intermediate",
-        "focus": "balanced",
-        "rir": (2, 1),
-        "days": [
-            ("Upper A", 0, [
-                ("Supino plano com barra", 3, 6, 10, 150),
-                ("Remada com apoio no peito", 3, 8, 12, 150),
-                ("Supino inclinado com halteres", 3, 8, 12, 120),
-                ("Puxada com pegada larga", 3, 8, 12, 120),
-                ("Elevação lateral com halteres", 3, 12, 20, 90),
-                ("Curl com barra", 2, 8, 12, 90),
-                ("Extensão de tríceps na polia", 2, 10, 15, 90),
-            ]),
-            ("Lower A", 1, [
-                ("Agachamento com barra", 3, 6, 10, 180),
-                ("Peso morto romeno", 3, 8, 10, 180),
-                ("Extensão de pernas", 3, 10, 15, 90),
-                ("Flexão de pernas sentado", 2, 10, 15, 90),
-                ("Gémeos em pé na máquina", 3, 10, 15, 90),
-                ("Crunch na polia", 2, 10, 15, 60),
-            ]),
-            ("Upper B", 3, [
-                ("Puxada com pegada neutra", 3, 8, 12, 150),
-                ("Supino na máquina", 3, 8, 12, 120),
-                ("Remada sentada na polia", 3, 8, 12, 120),
-                ("Press de ombros na máquina", 2, 8, 12, 120),
-                ("Elevação lateral na polia", 3, 12, 20, 90),
-                ("Face pull", 2, 12, 20, 90),
-                ("Curl inclinado com halteres", 2, 8, 12, 90),
-                ("Extensão de tríceps acima da cabeça na polia", 2, 10, 15, 90),
-            ]),
-            ("Lower B", 4, [
-                ("Prensa de pernas", 3, 8, 12, 150),
-                ("Flexão de pernas deitado", 3, 8, 12, 90),
-                ("Hip thrust", 3, 8, 12, 120),
-                ("Agachamento búlgaro", 2, 8, 12, 120),
-                ("Gémeos sentado", 3, 12, 20, 90),
-                ("Elevação de pernas suspenso", 2, 8, 15, 60),
-            ]),
-        ],
-    },
-    {
-        "name": "Glúteos e pernas · 3 dias",
-        "description": "Para começar com prioridade nos glúteos, treinados nos 3 dias, sem deixar "
-        "costas, peito e ombros para trás.",
-        "level": "beginner",
-        "focus": "glutes",
-        "rir": (3, 2),
-        "days": [
-            ("Glúteos e corpo A", 0, [
-                ("Hip thrust", 3, 8, 12, 120),
-                ("Prensa de pernas", 3, 8, 12, 120),
-                ("Puxada com pegada neutra", 3, 8, 12, 120),
-                ("Supino na máquina", 2, 8, 12, 120),
-                ("Flexão de pernas deitado", 2, 10, 15, 90),
-                ("Abdução da anca na máquina", 3, 15, 20, 60),
-            ]),
-            ("Glúteos e corpo B", 2, [
-                ("Peso morto romeno com halteres", 3, 8, 12, 120),
-                ("Extensão da anca na polia", 3, 12, 15, 60),
-                ("Remada sentada na polia", 3, 8, 12, 120),
-                ("Press de ombros com halteres", 2, 8, 12, 120),
-                ("Extensão de pernas", 2, 10, 15, 90),
-                ("Crunch na polia", 2, 10, 15, 60),
-            ]),
-            ("Glúteos e corpo C", 4, [
-                ("Hip thrust", 3, 10, 15, 120),
-                ("Prensa de pernas com pés altos", 3, 10, 15, 120),
-                ("Supino inclinado com halteres", 2, 8, 12, 120),
-                ("Puxada com pegada larga", 2, 8, 12, 120),
-                ("Elevação lateral com halteres", 3, 12, 15, 60),
-                ("Abdução da anca na máquina", 3, 15, 20, 60),
-            ]),
-        ],
-    },
-    {
-        "name": "Glúteos e pernas · 4 dias",
-        "description": "Glúteos como prioridade, com carga pesada e trabalho isolado. Os superiores "
-        "mantêm-se, com menos séries.",
-        "level": "intermediate",
-        "focus": "glutes",
-        "rir": (2, 1),
-        "days": [
-            ("Glúteos e posteriores", 0, [
-                ("Hip thrust", 4, 6, 10, 150),
-                ("Peso morto romeno", 3, 8, 10, 150),
-                ("Flexão de pernas sentado", 3, 10, 15, 90),
-                ("Extensão da anca na polia", 3, 12, 15, 60),
-                ("Abdução da anca na máquina", 3, 15, 20, 60),
-            ]),
-            ("Superiores", 1, [
-                ("Puxada com pegada neutra", 3, 8, 12, 120),
-                ("Supino inclinado com halteres", 3, 8, 12, 120),
-                ("Remada com apoio no peito", 3, 8, 12, 120),
-                ("Elevação lateral na polia", 3, 12, 20, 60),
-                ("Curl com halteres", 2, 8, 12, 60),
-                ("Extensão de tríceps na polia", 2, 10, 15, 60),
-            ]),
-            ("Glúteos e quadríceps", 3, [
-                ("Agachamento com barra", 3, 6, 10, 180),
-                ("Hip thrust", 3, 10, 15, 120),
-                ("Agachamento búlgaro", 3, 8, 12, 120),
-                ("Extensão de pernas", 2, 12, 15, 90),
-                ("Abdução da anca na máquina", 2, 15, 20, 60),
-                ("Gémeos em pé na máquina", 3, 10, 15, 60),
-            ]),
-            ("Superiores e posteriores", 5, [
-                ("Remada sentada na polia", 3, 8, 12, 120),
-                ("Supino na máquina", 2, 8, 12, 120),
-                ("Press de ombros com halteres", 2, 8, 12, 120),
-                ("Elevação lateral com halteres", 3, 12, 20, 60),
-                ("Peso morto romeno com halteres", 3, 10, 12, 120),
-                ("Extensão da anca na polia", 2, 12, 15, 60),
-                ("Crunch na polia", 3, 10, 15, 60),
-            ]),
-        ],
-    },
-    {
-        "name": "Shape em V · 4 dias",
-        "description": "Ombros e costas mais largos, para a cintura parecer mais fina: mais séries de costas "
-        "e deltoide lateral, com pernas a acompanhar.",
-        "level": "intermediate",
-        "focus": "v_taper",
-        "rir": (2, 1),
-        "days": [
-            ("Costas e ombros", 0, [
-                ("Puxada com pegada larga", 4, 8, 12, 150),
-                ("Remada com apoio no peito", 3, 8, 12, 150),
-                ("Pullover na polia", 2, 12, 15, 90),
-                ("Elevação lateral com halteres", 4, 12, 20, 90),
-                ("Face pull", 3, 12, 20, 90),
-                ("Curl inclinado com halteres", 3, 8, 12, 90),
-            ]),
-            ("Pernas", 1, [
-                ("Hack squat", 3, 6, 10, 180),
-                ("Peso morto romeno", 3, 8, 10, 180),
-                ("Hip thrust", 2, 8, 12, 120),
-                ("Extensão de pernas", 3, 10, 15, 90),
-                ("Flexão de pernas deitado", 3, 10, 15, 90),
-                ("Gémeos em pé na máquina", 4, 8, 12, 90),
-                ("Crunch na polia", 2, 10, 15, 60),
-            ]),
-            ("Peito e ombros", 3, [
-                ("Supino inclinado com halteres", 4, 6, 10, 150),
-                ("Supino na máquina", 3, 8, 12, 120),
-                ("Press de ombros com halteres", 2, 8, 12, 120),
-                ("Elevação lateral na polia", 4, 12, 20, 90),
-                ("Extensão de tríceps na polia", 3, 10, 15, 90),
-            ]),
-            ("Costas, peito e pernas", 5, [
-                ("Puxada com pegada neutra", 3, 8, 12, 150),
-                ("Supino inclinado no Smith", 2, 8, 12, 120),
-                ("Remada sentada na polia", 3, 8, 12, 120),
-                ("Prensa de pernas", 3, 8, 12, 150),
-                ("Flexão de pernas sentado", 3, 10, 15, 90),
-                ("Elevação lateral na máquina", 2, 12, 20, 60),
-                ("Gémeos sentado", 3, 12, 20, 60),
-            ]),
-        ],
-    },
-    {
-        "name": "Classic Physique · 5 dias",
-        "description": "Para quem prepara o palco ou já treina há anos: ombros, costas, peito "
-        "superior, quadríceps e gémeos, com cada músculo 2 vezes por semana.",
-        "level": "advanced",
-        "focus": "v_taper",
-        "rir": (2, 1),
-        "days": [
-            ("Peito e ombros", 0, [
-                ("Supino inclinado com halteres", 4, 6, 10, 150),
-                ("Supino na máquina", 3, 8, 12, 120),
-                ("Aberturas na polia de baixo para cima", 2, 12, 15, 90),
-                ("Elevação lateral com halteres", 4, 12, 20, 90),
-                ("Extensão de tríceps acima da cabeça na polia", 3, 10, 15, 90),
-            ]),
-            ("Pernas · quadríceps", 1, [
-                ("Hack squat", 4, 6, 10, 180),
-                ("Prensa de pernas", 3, 10, 15, 150),
-                ("Extensão de pernas", 3, 12, 15, 90),
-                ("Flexão de pernas deitado", 3, 10, 15, 90),
-                ("Gémeos em pé na máquina", 4, 8, 12, 90),
-                ("Elevação de pernas suspenso", 3, 8, 15, 60),
-            ]),
-            ("Costas", 3, [
-                ("Puxada com pegada larga", 4, 8, 12, 150),
-                ("Remada com apoio no peito", 4, 8, 12, 150),
-                ("Puxada unilateral na polia", 3, 10, 12, 90),
-                ("Pullover na polia", 2, 12, 15, 90),
-                ("Aberturas invertidas na máquina", 4, 12, 20, 90),
-                ("Curl inclinado com halteres", 3, 8, 12, 90),
-            ]),
-            ("Pernas · posteriores", 4, [
-                ("Peso morto romeno", 4, 6, 10, 180),
-                ("Flexão de pernas sentado", 4, 8, 12, 90),
-                ("Extensão de pernas", 3, 12, 20, 90),
-                ("Hip thrust", 2, 8, 12, 120),
-                ("Gémeos sentado", 4, 12, 20, 90),
-                ("Crunch na polia", 3, 10, 15, 60),
-            ]),
-            ("Ombros, peito e braços", 5, [
-                ("Supino inclinado no Smith", 3, 8, 12, 150),
-                ("Puxada com pegada neutra", 3, 8, 12, 120),
-                ("Press de ombros na máquina", 2, 8, 12, 120),
-                ("Elevação lateral na polia", 4, 12, 20, 90),
-                ("Curl com barra", 3, 8, 12, 90),
-                ("Extensão de tríceps na polia", 3, 10, 15, 90),
-            ]),
-        ],
-    },
 ]
 
 # fmt: on
 INCREMENTS = {"dumbbell": Decimal("2")}
+
+
+def with_fields(template):
+    """Um dos primeiros templates, com os campos de `PlannedExercise` por extenso."""
+    keys = ("exercise", "sets", "rep_min", "rep_max", "rest_seconds")
+    rir, rir_last = template["rir"]
+    days = [
+        (
+            name,
+            weekday,
+            [
+                dict(zip(keys, row, strict=True), target_rir=rir, target_rir_last=rir_last)
+                for row in rows
+            ],
+        )
+        for name, weekday, rows in template["days"]
+    ]
+    return template | {"days": days}
 
 
 class Command(BaseCommand):
@@ -566,36 +292,32 @@ class Command(BaseCommand):
         Exercise.objects.bulk_create(missing)
         catalog |= {e.name: e for e in missing}
 
-        created = 0
-        for template in TEMPLATES:
+        equipment = {name: exercise.equipment for name, exercise in catalog.items()}
+        existing = {p.name: p for p in Program.objects.filter(owner=None)}
+        days, planned, created = [], [], 0
+        for template in [*map(with_fields, TEMPLATES), *build(equipment)]:
             tags = {"level": template["level"], "focus": template["focus"]}
-            existing = Program.objects.filter(owner=None, name=template["name"])
-            if existing.exists():
+            if old := existing.get(template["name"]):
                 # Os que já existiam antes de haver experiência e foco.
-                existing.filter(level="", focus="").update(**tags)
+                if not old.level and not old.focus:
+                    Program.objects.filter(pk=old.pk).update(**tags)
                 continue
             program = Program.objects.create(
                 name=template["name"], description=template["description"], **tags
             )
-            rir, rir_last = template["rir"]
-            for order, (name, weekday, planned) in enumerate(template["days"]):
-                day = TrainingDay.objects.create(
-                    program=program, name=name, weekday=weekday, order=order
-                )
-                PlannedExercise.objects.bulk_create(
+            created += 1
+            for order, (name, weekday, rows) in enumerate(template["days"]):
+                day = TrainingDay(program=program, name=name, weekday=weekday, order=order)
+                days.append(day)
+                planned += [
                     PlannedExercise(
                         training_day=day,
                         order=i,
-                        exercise=catalog[exercise],
-                        sets=sets,
-                        rep_min=rep_min,
-                        rep_max=rep_max,
-                        rest_seconds=rest,
-                        target_rir=rir,
-                        target_rir_last=rir_last,
-                        load_increment=INCREMENTS.get(catalog[exercise].equipment, Decimal("2.5")),
+                        load_increment=INCREMENTS.get(equipment[row["exercise"]], Decimal("2.5")),
+                        **row | {"exercise": catalog[row["exercise"]]},
                     )
-                    for i, (exercise, sets, rep_min, rep_max, rest) in enumerate(planned)
-                )
-            created += 1
+                    for i, row in enumerate(rows)
+                ]
+        TrainingDay.objects.bulk_create(days)
+        PlannedExercise.objects.bulk_create(planned)
         self.stdout.write(f"{len(missing)} exercícios e {created} templates criados.")

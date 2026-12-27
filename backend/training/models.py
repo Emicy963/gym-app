@@ -99,6 +99,11 @@ class Program(models.Model):
         BALANCED = "balanced", "Corpo equilibrado"
         GLUTES = "glutes", "Glúteos e pernas"
         V_TAPER = "v_taper", "Shape em V"
+        UPPER = "upper", "Tronco e braços"
+        STRENGTH = "strength", "Força e hipertrofia"
+        LOW_VOLUME = "low_volume", "Baixo volume"
+        HOME = "home", "Em casa, com halteres"
+        SPECIAL = "special", "Braços ou pernas em atraso"
 
     OWNER_PATH = "owner"
 
@@ -222,6 +227,7 @@ class PlannedExercise(models.Model):
     )
     progression_strategy = models.CharField("método de progressão", max_length=30, default="double")
     progression_params = models.JSONField("parâmetros", default=dict, blank=True)
+    notes = models.CharField("nota", max_length=200, blank=True)
 
     class Meta:
         verbose_name = "exercício planeado"

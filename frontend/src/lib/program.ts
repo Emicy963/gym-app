@@ -20,6 +20,7 @@ export interface DraftExercise {
   load_increment: string
   progression_strategy: string
   backoff_percent: string
+  notes: string
 }
 
 export interface DraftDay {
@@ -55,6 +56,7 @@ export const newExercise = (exercise: number): DraftExercise => ({
   load_increment: '2,5',
   progression_strategy: 'double',
   backoff_percent: String(DEFAULT_BACKOFF),
+  notes: '',
 })
 
 export function toDraft(program: Program): Draft {
@@ -78,6 +80,7 @@ export function toDraft(program: Program): Draft {
         load_increment: formatDecimal(Number(planned.load_increment)),
         progression_strategy: planned.progression_strategy,
         backoff_percent: String(planned.progression_params?.backoff_percent ?? DEFAULT_BACKOFF),
+        notes: planned.notes ?? '',
       })),
     })),
   }
@@ -118,6 +121,7 @@ export function fromDraft(draft: Draft) {
         item.progression_strategy === 'top_set'
           ? { backoff_percent: integer('backoff_percent', 10, 15) }
           : {},
+      notes: item.notes.trim(),
     }
   }
 

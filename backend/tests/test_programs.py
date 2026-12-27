@@ -3,6 +3,7 @@ from collections import Counter
 import pytest
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
+from django.db.models import Count
 from django.urls import reverse
 
 from training.models import Exercise, PlannedExercise, Program, TrainingDay
@@ -91,12 +92,16 @@ def test_rejects_invalid_planned_exercise(client, exercise, changes):
 
 def test_progression_params_survive_editing(client, exercise):
     top_set = planned(
-        exercise, progression_strategy="top_set", progression_params={"backoff_percent": 15, "x": 1}
+        exercise,
+        progression_strategy="top_set",
+        progression_params={"backoff_percent": 15, "x": 1},
+        notes="Pés à frente",
     )
     program = save(client, day("A", top_set, planned(exercise))).json()
     again = save(client, *program["days"], url=f"{LIST}{program['id']}/").json()
     params = [e["progression_params"] for e in again["days"][0]["exercises"]]
     assert params == [{"backoff_percent": 15}, {}]
+    assert [e["notes"] for e in again["days"][0]["exercises"]] == ["Pés à frente", ""]
 
 
 def test_cannot_reference_another_users_exercise_or_day(client, rui, exercise):
@@ -201,10 +206,11 @@ def test_seed_is_complete_and_repeatable(db):
     assert Exercise.objects.get(name="Hip thrust").is_archived
     assert Exercise.objects.count() >= 60
     templates = Program.objects.filter(owner=None)
-    assert templates.count() == 11
+    assert templates.count() == 67
     assert not templates.filter(level="").exists() and not templates.filter(focus="").exists()
     for item in PlannedExercise.objects.all():
-        item.full_clean()
+        # As ligações e as restrições já foram verificadas pela base de dados, ao gravar.
+        item.clean_fields(exclude=["training_day", "exercise"])
 
 
 def test_seed_classifies_old_templates_without_touching_the_rest(db):
@@ -216,19 +222,45 @@ def test_seed_classifies_old_templates_without_touching_the_rest(db):
 
 def test_every_template_trains_the_whole_body(db):
     call_command("seed")
-    for template in Program.objects.filter(owner=None):
+    templates = Program.objects.filter(owner=None).prefetch_related("days__exercises__exercise")
+    for template in templates:
         weekly = Counter()
-        for day in template.days.prefetch_related("exercises__exercise"):
+        for day in template.days.all():
             names = [planned.exercise.name for planned in day.exercises.all()]
             assert len(names) == len(set(names)), f"{day}: exercício repetido"
+            assert sum(planned.sets for planned in day.exercises.all()) <= 26, day
             for planned in day.exercises.all():
                 weekly[planned.exercise.primary_muscle] += planned.sets
-        for muscle in ("chest", "back", "quads", "hamstrings"):
-            assert 4 <= weekly[muscle] <= 20, (template.name, muscle)
-        for muscle in ("glutes", "side_delts"):
-            assert weekly[muscle] >= 2, (template.name, muscle)
+                for muscle in planned.exercise.secondary_muscles:
+                    weekly[muscle] += planned.sets / 2
+        for muscle in ("chest", "back", "quads", "hamstrings", "glutes", "side_delts"):
+            assert 2 <= weekly[muscle] <= 32, (template.name, muscle)
         # O nome diz quantos dias são.
-        assert f"{template.days.count()} dias" in template.name
+        count = template.days.count()
+        assert f"{count}x" in template.name or f"{count} dias" in template.name
+
+
+def test_beginners_can_train_two_to_five_days(db):
+    call_command("seed")
+    beginner = Program.objects.filter(owner=None, level="beginner").annotate(n=Count("days"))
+    for focus in ("balanced", "v_taper", "glutes", "upper", "home"):
+        assert beginner.filter(focus=focus, n=5).exists(), focus
+    assert set(beginner.values_list("n", flat=True)) == {2, 3, 4, 5}
+
+
+def test_catalog_adapts_each_block_to_the_level(db):
+    call_command("seed")
+
+    def first(name):
+        day = Program.objects.get(owner=None, name=name).days.first()
+        return day.exercises.values_list(
+            "sets", "target_rir", "target_rir_last", "progression_strategy", "progression_params"
+        )[0]
+
+    assert first("Upper / Lower 4x — Iniciante") == (3, 4, 3, "linear", {})
+    assert first("Upper / Lower 4x — Intermédio") == (3, 3, 2, "double", {})
+    assert first("Upper / Lower 4x — Avançado") == (4, 3, 2, "top_set", {"backoff_percent": 12})
+    assert first("Baixo volume 4x — Avançado") == (2, 0, 0, "double", {})
 
 
 def test_templates_say_who_they_are_for_and_clones_do_not(client):

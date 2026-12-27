@@ -26,6 +26,7 @@ const PROGRAM: Program = {
           load_increment: '2.50',
           progression_strategy: 'top_set',
           progression_params: { backoff_percent: 12 },
+          notes: 'Pés à frente da barra',
         },
       ],
     },

@@ -272,6 +272,10 @@ function ExerciseLog({ session, item, name, logs, exercises, onSwap }: LogProps)
               ` → ${plan.target_rir_last}`}
           </p>
         )}
+        {/* A nota é do exercício planeado, não do que o substituiu. */}
+        {plan?.notes && plan.exercise === exercise && (
+          <p className="text-sm text-soft">{plan.notes}</p>
+        )}
       </div>
 
       <SuggestionCard suggestion={suggestion}>

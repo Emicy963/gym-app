@@ -14,10 +14,11 @@ async function register(page: Page, email: string) {
 
 async function useTemplate(page: Page, name: string) {
   await page.getByRole('link', { name: 'Programas' }).click()
-  await page
-    .getByRole('region', { name: `Template ${name}` })
-    .getByRole('button', { name: 'Usar este template' })
-    .click()
+  const template = page.getByRole('region', { name: `Template ${name}` })
+  const more = page.getByRole('button', { name: 'Mostrar mais' })
+  await expect(more).toBeVisible()
+  while (!(await template.isVisible())) await more.click()
+  await template.getByRole('button', { name: 'Usar este template' }).click()
   await expect(page.getByRole('region', { name, exact: true }).first()).toBeVisible()
 }
 
@@ -371,16 +372,30 @@ test('encontrar um template pela experiência, pelos dias e pelo foco', async ({
   await register(page, 'iniciante@example.com')
   await page.getByRole('link', { name: 'Programas' }).click()
   const templates = page.getByRole('region', { name: /^Template / })
-  await expect(templates).toHaveCount(11)
+  // A lista mostra 10 de cada vez.
+  await expect(page.getByText(/^67 de 67 templates/)).toBeVisible()
+  await expect(templates).toHaveCount(10)
+  await page.getByRole('button', { name: 'Mostrar mais' }).click()
+  await expect(templates).toHaveCount(20)
   await page.getByLabel('Experiência').selectOption('Iniciante')
-  await page.getByLabel('Foco').selectOption('Glúteos e pernas')
-  await expect(templates).toHaveCount(1)
-  await page.getByLabel('Dias por semana').selectOption('Até 2')
+  await page.getByLabel('Dias por semana').selectOption('6 dias')
   await expect(templates).toHaveCount(0)
   await expect(page.getByText(/^Nenhum junta estas escolhas/)).toBeVisible()
-  await page.getByLabel('Dias por semana').selectOption('Até 4')
+  await page.getByLabel('Dias por semana').selectOption('5 dias')
+  await expect(templates).toHaveCount(5)
+  await page.getByLabel('Foco').selectOption('Glúteos e pernas')
+  await expect(templates).toHaveCount(1)
   await page.getByRole('button', { name: 'Usar este template' }).click()
-  await expect(page.getByRole('region', { name: 'Glúteos e pernas · 3 dias', exact: true })).toContainText(
-    'Ativo',
-  )
+  await expect(
+    page.getByRole('region', { name: 'Glúteos 5x — Iniciante', exact: true }),
+  ).toContainText('Ativo')
+  // A nota do exercício acompanha o treino.
+  await page.getByRole('link', { name: 'Hoje' }).click()
+  await page.getByText('Treinar outro dia').click()
+  await expect(page.getByRole('button', { name: /^Upper/ }).first()).toBeVisible()
+  const lower = page.getByRole('button', { name: /^Lower Glúteos B/ })
+  // Às quartas é o treino de hoje, e não aparece em "outro dia".
+  if (await lower.isVisible()) await lower.click()
+  else await page.getByRole('button', { name: 'Começar treino' }).click()
+  await expect(page.getByText('Pés à frente da barra')).toBeVisible()
 })
