@@ -60,7 +60,7 @@ export const countSets = (count: number) => (count === 1 ? '1 série' : `${count
 export function describeSets(sets: SetLog[]): string {
   const [first] = sets
   if (sets.every((set) => set.load_kg === first.load_kg))
-    return `${formatDecimal(first.load_kg)} kg × ${sets.map((set) => set.reps).join(' · ')}`
+    return `${formatDecimal(first.load_kg)} kg × ${sets.map((set) => set.reps).join(', ')}`
   return sets.map((set) => `${formatDecimal(set.load_kg)} × ${set.reps}`).join(' · ')
 }
 
@@ -77,4 +77,18 @@ export const PARSERS = {
 export function parseInteger(text: string, max: number): number | null {
   const value = text.trim()
   return /^\d+$/.test(value) && Number(value) <= max ? Number(value) : null
+}
+
+/** As reps que vêm preenchidas: as da última vez com esta carga, ou o mínimo do plano. */
+export function defaultReps(
+  index: number,
+  load: number | undefined,
+  rows: (SetLog | undefined)[],
+  last: SetLog[],
+  plan: PlannedExercise | null,
+): number | undefined {
+  if (last[index]?.load_kg === load && load !== undefined) return last[index].reps
+  const previous = rows.slice(0, index).findLast(Boolean)
+  if (previous?.load_kg === load && previous) return previous.reps
+  return plan?.rep_min
 }

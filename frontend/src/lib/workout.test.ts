@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 
 import type { PlannedExercise, SetLog } from '../db/db'
 import { clock, localDate, mondayOf, weekday } from './dates'
-import { defaultLoad, describeSets, PARSERS, toRows, workoutItems } from './workout'
+import { defaultLoad, defaultReps, describeSets, PARSERS, toRows, workoutItems } from './workout'
 
 const log = (set_number: number, load_kg = 50, reps = 10, more: Partial<SetLog> = {}) =>
   ({ id: `${set_number}`, exercise: 1, performed_at: '', set_number, load_kg, reps, ...more }) as SetLog
@@ -43,7 +43,7 @@ test('carga sugerida segue a de hoje quando mudou', () => {
 })
 
 test('resumo da última sessão', () => {
-  expect(describeSets([log(1, 47.5, 12), log(2, 47.5, 11)])).toBe('47,5 kg × 12 · 11')
+  expect(describeSets([log(1, 47.5, 12), log(2, 47.5, 11)])).toBe('47,5 kg × 12, 11')
   expect(describeSets([log(1, 100, 6), log(2, 85, 10)])).toBe('100 × 6 · 85 × 10')
 })
 
@@ -67,4 +67,14 @@ test('datas usam o fuso local e semana a começar à segunda', () => {
   expect(mondayOf(sunday)).toBe('2026-12-21')
   expect(mondayOf(new Date(2027, 0, 1))).toBe('2026-12-28')
   expect(clock(102)).toBe('1:42')
+})
+
+test('as reps que vêm preenchidas seguem a carga', () => {
+  const last = [log(1, 80, 10), log(2, 80, 9)]
+  const planned = { ...plan(1), rep_min: 6 }
+  expect(defaultReps(1, 80, [], last, planned)).toBe(9)
+  // Com mais carga, conta-se com o mínimo da faixa, até se ver o que saiu na série anterior.
+  expect(defaultReps(0, 82.5, [], last, planned)).toBe(6)
+  expect(defaultReps(1, 82.5, [log(1, 82.5, 7)], last, planned)).toBe(7)
+  expect(defaultReps(0, undefined, [], [], null)).toBeUndefined()
 })
