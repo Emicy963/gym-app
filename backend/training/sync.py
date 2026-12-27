@@ -1,4 +1,4 @@
-"""Sincronização do registo de treino e das medições do corpo.
+"""Sincronização dos treinos, das medições do corpo, das fases e das metas nutricionais.
 
 GET  sync/?since=<cursor>  tudo o que mudou desde o cursor, incluindo apagados.
 POST sync/                 upsert por UUID; ganha o `client_updated_at` mais recente, por item.
@@ -21,6 +21,7 @@ from rest_framework.views import APIView
 
 from accounts.models import User
 from body.models import BodyMetric
+from nutrition.models import NutritionTarget, Phase
 
 from .models import Exercise, Session, SetLog, TrainingDay
 
@@ -65,11 +66,75 @@ class BodyMetricSerializer(serializers.ModelSerializer):
         fields = [*SYNC_FIELDS, "date", *BodyMetric.MEASURES]
 
 
+class PhaseSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField()
+
+    class Meta:
+        model = Phase
+        fields = [
+            *SYNC_FIELDS,
+            "kind",
+            "start_date",
+            "end_date",
+            "rate_min",
+            "rate_max",
+            "resting_kcal",
+        ]
+
+    def validate(self, attrs):
+        if attrs.get("end_date") and attrs["end_date"] < attrs["start_date"]:
+            raise serializers.ValidationError({"end_date": ["Tem de ser depois do início."]})
+        if attrs["rate_min"] > attrs["rate_max"]:
+            raise serializers.ValidationError({"rate_min": ["Tem de ser menor que o máximo."]})
+        return attrs
+
+
+class NutritionTargetSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField()
+    phase = serializers.UUIDField(source="phase_id")
+
+    class Meta:
+        model = NutritionTarget
+        fields = [
+            *SYNC_FIELDS,
+            "phase",
+            "date",
+            "kcal",
+            "protein_g",
+            "fat_g",
+            "carbs_g",
+            "reason",
+            "accepted",
+            "weekly_change_kg",
+        ]
+
+
+# O que se sincroniza, com o nome que tem nos pedidos, nas respostas e na exportação.
+SYNCED = {
+    "sessions": SessionSerializer,
+    "sets": SetLogSerializer,
+    "metrics": BodyMetricSerializer,
+    "phases": PhaseSerializer,
+    "targets": NutritionTargetSerializer,
+}
+
+
+def owned_rows(user, **filters):
+    return {
+        name: serializer(
+            serializer.Meta.model.objects.owned_by(user).filter(**filters), many=True
+        ).data
+        for name, serializer in SYNCED.items()
+    }
+
+
 class PushSerializer(serializers.Serializer):
     # Cada item é validado à parte, para um inválido não travar a fila.
     sessions = serializers.ListField(default=list)
     sets = serializers.ListField(default=list)
     metrics = serializers.ListField(default=list)
+    phases = serializers.ListField(default=list)
+    targets = serializers.ListField(default=list)
 
     def validate(self, attrs):
         if sum(map(len, attrs.values())) > MAX_ITEMS:
@@ -102,21 +167,9 @@ class SyncView(APIView):
         params = PullSerializer(data=request.query_params)
         params.is_valid(raise_exception=True)
         now = self.lock_user()
-        sessions = Session.objects.owned_by(request.user)
-        sets = SetLog.objects.owned_by(request.user)
-        metrics = BodyMetric.objects.owned_by(request.user)
-        if since := params.validated_data.get("since"):
-            sessions = sessions.filter(updated_at__gte=since)
-            sets = sets.filter(updated_at__gte=since)
-            metrics = metrics.filter(updated_at__gte=since)
-        return Response(
-            {
-                "cursor": now,
-                "sessions": SessionSerializer(sessions, many=True).data,
-                "sets": SetLogSerializer(sets, many=True).data,
-                "metrics": BodyMetricSerializer(metrics, many=True).data,
-            }
-        )
+        since = params.validated_data.get("since")
+        changed = {"updated_at__gte": since} if since else {}
+        return Response({"cursor": now, **owned_rows(request.user, **changed)})
 
     @transaction.atomic
     def post(self, request):
@@ -128,11 +181,14 @@ class SyncView(APIView):
         days = set(TrainingDay.objects.filter(program__owner=user).values_list("id", flat=True))
         exercises = set(Exercise.objects.visible_to(user).values_list("id", flat=True))
 
+        def set_owner(data):
+            data["user_id"] = user.pk
+
         def prepare_session(data):
             # Um dia entretanto apagado do programa não pode custar o treino ao atleta.
             if data["training_day_id"] not in days:
                 data["training_day_id"] = None
-            data["user_id"] = user.pk
+            set_owner(data)
 
         session_results = push_items(
             SessionSerializer, batch.validated_data["sessions"], user, now, prepare_session
@@ -149,14 +205,29 @@ class SyncView(APIView):
             SetLogSerializer, batch.validated_data["sets"], user, now, prepare_set
         )
 
-        def prepare_metric(data):
-            data["user_id"] = user.pk
-
         metric_results = push_items(
-            BodyMetricSerializer, batch.validated_data["metrics"], user, now, prepare_metric
+            BodyMetricSerializer, batch.validated_data["metrics"], user, now, set_owner
+        )
+        phase_results = push_items(
+            PhaseSerializer, batch.validated_data["phases"], user, now, set_owner
+        )
+        phases = set(Phase.objects.owned_by(user).values_list("id", flat=True))
+
+        def prepare_target(data):
+            if data["phase_id"] not in phases:
+                raise serializers.ValidationError({"phase": ["Fase desconhecida."]})
+
+        target_results = push_items(
+            NutritionTargetSerializer, batch.validated_data["targets"], user, now, prepare_target
         )
         return Response(
-            {"sessions": session_results, "sets": set_results, "metrics": metric_results}
+            {
+                "sessions": session_results,
+                "sets": set_results,
+                "metrics": metric_results,
+                "phases": phase_results,
+                "targets": target_results,
+            }
         )
 
 

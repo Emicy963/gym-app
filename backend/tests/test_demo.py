@@ -3,6 +3,7 @@ from django.core.management import CommandError, call_command
 
 from accounts.models import User
 from body.models import BodyMetric
+from nutrition.models import NutritionTarget
 from training.models import Session, SetLog
 
 
@@ -25,4 +26,5 @@ def test_demo_replaces_only_its_own_account(ana, settings):
         for row in rows:
             row.clean_fields()
         assert len(rows) > 50
+    assert NutritionTarget.objects.owned_by(demo).count() == 2
     assert not Session.objects.filter(ended_at=None).exists()

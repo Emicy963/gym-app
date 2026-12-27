@@ -12,6 +12,7 @@ from rest_framework.test import APIClient
 from accounts.models import User
 from body.models import BodyMetric, ProgressPhoto
 from config.api import router
+from nutrition.models import NutritionTarget, Phase
 from training.models import Exercise, PlannedExercise, Program, Session, SetLog, TrainingDay
 
 PUBLIC = {"csrf", "register", "login"}
@@ -75,6 +76,32 @@ def make_metric(user):
         weight_kg=82,
         client_updated_at=now,
         updated_at=now,
+    )
+
+
+def make_target(user):
+    now = timezone.now()
+    stamps = {"client_updated_at": now, "updated_at": now}
+    phase = Phase.objects.create(
+        id=uuid.uuid4(),
+        user=user,
+        kind="bulk",
+        start_date=now.date(),
+        rate_min="0.3",
+        rate_max="0.48",
+        resting_kcal=1850,
+        **stamps,
+    )
+    return NutritionTarget.objects.create(
+        id=uuid.uuid4(),
+        phase=phase,
+        date=now.date(),
+        kcal=3150,
+        protein_g=150,
+        fat_g=90,
+        carbs_g=435,
+        reason="start",
+        **stamps,
     )
 
 
@@ -160,7 +187,12 @@ def test_every_owned_model_is_exported_and_deleted_with_the_account(ana, client_
     owned_models = [m for m in apps.get_models() if hasattr(m, "OWNER_PATH")]
     assert owned_models
     for model in owned_models:
-        names = {"setlog": "sets", "bodymetric": "metrics", "progressphoto": "photos"}
+        names = {
+            "setlog": "sets",
+            "bodymetric": "metrics",
+            "progressphoto": "photos",
+            "nutritiontarget": "targets",
+        }
         key = names.get(model._meta.model_name, f"{model._meta.model_name}s")
         assert key in exported
 
@@ -168,6 +200,7 @@ def test_every_owned_model_is_exported_and_deleted_with_the_account(ana, client_
         make(ana)
     make_set(ana, make_exercise(ana, "Só meu"))
     make_metric(ana)
+    make_target(ana)
     assert all(model.objects.owned_by(ana).exists() for model in owned_models)
     User.objects.get(pk=ana.pk).delete()
     for model in owned_models:

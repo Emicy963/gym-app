@@ -8,11 +8,11 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from body.models import BodyMetric, ProgressPhoto
+from body.models import ProgressPhoto
 from body.serializers import PhotoSerializer
-from training.models import Exercise, Program, Session, SetLog
+from training.models import Exercise, Program
 from training.serializers import ExerciseSerializer, ProgramSerializer
-from training.sync import BodyMetricSerializer, SessionSerializer, SetLogSerializer
+from training.sync import owned_rows
 
 from .authentication import AnonymousCsrfAuthentication
 from .models import CONSENT_VERSION, User
@@ -111,9 +111,7 @@ class ExportView(APIView):
                 },
                 "exercises": ExerciseSerializer(Exercise.objects.owned_by(user), many=True).data,
                 "programs": ProgramSerializer(Program.objects.owned_by(user), many=True).data,
-                "sessions": SessionSerializer(Session.objects.owned_by(user), many=True).data,
-                "sets": SetLogSerializer(SetLog.objects.owned_by(user), many=True).data,
-                "metrics": BodyMetricSerializer(BodyMetric.objects.owned_by(user), many=True).data,
+                **owned_rows(user),
                 # As imagens vão à parte, em `me/export/photos/`.
                 "photos": PhotoSerializer(
                     ProgressPhoto.objects.owned_by(user).defer("image"), many=True

@@ -8,9 +8,10 @@ from django.utils import timezone
 
 from accounts.models import User
 from body.models import BodyMetric
+from nutrition.models import NutritionTarget, Phase
 from training.models import Exercise, Session, SetLog
 
-from .test_isolation import make_exercise, make_metric, make_program, make_set
+from .test_isolation import make_exercise, make_metric, make_program, make_set, make_target
 
 URL = "/api/v1/sync/"
 T0 = datetime(2026, 12, 1, 18, 0, tzinfo=UTC)
@@ -72,10 +73,8 @@ def metric_item(**changes):
     }
 
 
-def push(client, sessions=(), sets=(), metrics=()):
-    response = client.post(
-        URL, {"sessions": sessions, "sets": sets, "metrics": metrics}, format="json"
-    )
+def push(client, sessions=(), sets=(), **others):
+    response = client.post(URL, {"sessions": sessions, "sets": sets, **others}, format="json")
     assert response.status_code == 200, response.content
     return response.json()
 
@@ -327,3 +326,85 @@ def test_cannot_touch_or_see_another_users_metrics(client, ana, rui):
     assert pull(client)["metrics"] == []
     theirs.refresh_from_db()
     assert (theirs.user, theirs.weight_kg) == (rui, 82)
+
+
+def phase_item(**changes):
+    return {
+        "id": str(uuid.uuid4()),
+        "client_updated_at": at(0),
+        "deleted_at": None,
+        "kind": "cut",
+        "start_date": "2026-12-01",
+        "end_date": None,
+        "rate_min": -1,
+        "rate_max": -0.5,
+        "resting_kcal": 1850,
+        **changes,
+    }
+
+
+def target_item(phase_id, **changes):
+    return {
+        "id": str(uuid.uuid4()),
+        "client_updated_at": at(0),
+        "deleted_at": None,
+        "phase": phase_id,
+        "date": "2026-12-01",
+        "kcal": 2300,
+        "protein_g": 185,
+        "fat_g": 65,
+        "carbs_g": 245,
+        "reason": "start",
+        "accepted": True,
+        "weekly_change_kg": None,
+        **changes,
+    }
+
+
+def test_phases_and_targets_sync_together_and_repeat_safely(client):
+    phase = phase_item()
+    target = target_item(phase["id"])
+    first = push(client, phases=[phase], targets=[target])
+    assert statuses(first["phases"] + first["targets"]) == ["applied"] * 2
+    assert push(client, phases=[phase], targets=[target]) == first
+    assert (Phase.objects.count(), NutritionTarget.objects.count()) == (1, 1)
+    received = pull(client)
+    assert received["phases"][0]["rate_min"] == "-1.00"
+    assert (received["targets"][0]["phase"], received["targets"][0]["kcal"]) == (phase["id"], 2300)
+    assert pull(client, received["cursor"])["targets"] == []
+
+
+def test_impossible_phases_and_targets_are_rejected(client):
+    phase = phase_item()
+    bad_phases = [
+        phase_item(end_date="2026-11-30"),
+        phase_item(rate_min=1),
+        phase_item(kind="outra"),
+    ]
+    bad_targets = [
+        target_item(phase["id"], kcal=100),
+        target_item(phase["id"], reason="outro"),
+        target_item(str(uuid.uuid4())),
+    ]
+    result = push(client, phases=[*bad_phases, phase], targets=bad_targets)
+    assert statuses(result["phases"]) == ["rejected"] * 3 + ["applied"]
+    assert statuses(result["targets"]) == ["rejected"] * 3
+
+
+def test_cannot_touch_or_see_another_users_phases_and_targets(client, rui):
+    theirs = make_target(rui)
+    now = timezone.now().isoformat()
+    result = push(
+        client,
+        phases=[phase_item(id=str(theirs.phase_id), client_updated_at=now)],
+        targets=[
+            target_item(str(theirs.phase_id)),
+            target_item(str(theirs.phase_id), id=str(theirs.pk), client_updated_at=now),
+        ],
+    )
+    assert statuses(result["phases"] + result["targets"]) == ["rejected"] * 3
+    assert "current" not in str(result)
+    received = pull(client)
+    assert received["phases"] == received["targets"] == []
+    theirs.refresh_from_db()
+    assert (theirs.kcal, theirs.phase.kind, theirs.phase.user) == (3150, "bulk", rui)

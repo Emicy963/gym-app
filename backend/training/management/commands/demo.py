@@ -1,8 +1,8 @@
-"""Conta de demonstração, com 12 semanas de treinos e medições, para ver a app com dados."""
+"""Conta de demonstração, com 12 semanas de treinos, medições e uma fase, para ver a app cheia."""
 
 import random
 import uuid
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 
 from django.conf import settings
 from django.core.management import call_command
@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from accounts.models import CONSENT_VERSION, User
 from body.models import BodyMetric
+from nutrition.models import NutritionTarget, Phase
 from training.models import Program, Session, SetLog, SetType
 from training.views import clone_program
 
@@ -84,6 +85,10 @@ def create_demo():
     user = User.objects.create_user(
         EMAIL, PASSWORD, consent_at=now, consent_version=CONSENT_VERSION
     )
+    profile = user.profile
+    profile.sex, profile.birth_date, profile.height_cm = "male", date(2000, 5, 14), 180
+    profile.activity_level = "moderate"
+    profile.save()
     program = clone_program(Program.objects.get(owner=None, name=TEMPLATE), user)
     rng = random.Random(1)  # sempre os mesmos números
     synced = {"client_updated_at": now, "updated_at": now}
@@ -93,6 +98,7 @@ def create_demo():
     add_training(user, program, start, today, rng, synced)
     # Até ontem, para o formulário de hoje aparecer vazio.
     add_metrics(user, start, today - timedelta(days=1), rng, synced)
+    add_phase(user, today, rng, synced)
 
 
 def add_training(user, program, start, today, rng, synced):
@@ -166,15 +172,48 @@ def add_metrics(user, start, end, rng, synced):
                 name: round(first + change * done + rng.uniform(-0.2, 0.2), 1)
                 for name, (first, change) in SIZES.items()
             }
-        if values or rng.random() < 0.75:
+        # Peso parado nas últimas 3 semanas, com pesagens suficientes para haver uma revisão.
+        recent = total - day < 21
+        if values or recent or rng.random() < 0.75:
             metrics.append(
                 BodyMetric(
                     id=uuid.UUID(int=rng.getrandbits(128), version=4),
                     user=user,
                     date=start + timedelta(days=day),
-                    weight_kg=round(81 + 3 * done + rng.uniform(-0.7, 0.7), 1),
+                    weight_kg=round(81 + 3 * min(done, 1 - 21 / total) + rng.uniform(-0.7, 0.7), 1),
                     **values,
                     **synced,
                 )
             )
     BodyMetric.objects.bulk_create(metrics)
+
+
+def add_phase(user, today, rng, synced):
+    """Construção com uma revisão já aceite e outra à espera."""
+    start = today - timedelta(days=35)
+    phase = Phase.objects.create(
+        id=uuid.UUID(int=rng.getrandbits(128), version=4),
+        user=user,
+        kind=Phase.Kind.BULK,
+        start_date=start,
+        rate_min="0.30",
+        rate_max="0.48",
+        resting_kcal=1835,
+        **synced,
+    )
+    for date_, kcal, carbs, reason, change in [
+        (start, 3000, 410, NutritionTarget.Reason.START, None),
+        (start + timedelta(days=21), 3150, 445, NutritionTarget.Reason.BELOW, "0.12"),
+    ]:
+        NutritionTarget.objects.create(
+            id=uuid.UUID(int=rng.getrandbits(128), version=4),
+            phase=phase,
+            date=date_,
+            kcal=kcal,
+            protein_g=150,
+            fat_g=85,
+            carbs_g=carbs,
+            reason=reason,
+            weekly_change_kg=change,
+            **synced,
+        )
