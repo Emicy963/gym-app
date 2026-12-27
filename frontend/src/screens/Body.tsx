@@ -24,6 +24,17 @@ const SIZES: Measure[] = MEASURES.filter((measure) => measure !== 'weight_kg')
 const valuesOf = (days: BodyMetric[], measure: Measure) =>
   days.flatMap(({ id, date, [measure]: value }) => (value === null ? [] : [{ id, date, value }]))
 
+/** Com muitas medidas mostra só quantas são: os valores veem-se ao tocar. */
+function summary(day: BodyMetric): string {
+  const sizes = SIZES.filter((measure) => day[measure] !== null)
+  return [
+    ...(day.weight_kg === null ? [] : [`${formatDecimal(day.weight_kg)} kg`]),
+    ...(sizes.length > 3
+      ? [`${sizes.length} medidas`]
+      : sizes.map((measure) => `${MEASURE_NAMES[measure]} ${formatDecimal(day[measure]!)}`)),
+  ].join(' · ')
+}
+
 export function Body() {
   const { db } = useApp()
   const [today] = useState(() => localDate(new Date()))
@@ -79,13 +90,7 @@ export function Body() {
                   >
                     <span className="shrink-0">{shortDate(day.date)}</span>
                     <span className="text-right text-sm text-muted">
-                      {MEASURES.filter((measure) => day[measure] !== null)
-                        .map((measure) =>
-                          measure === 'weight_kg'
-                            ? `${formatDecimal(day[measure]!)} kg`
-                            : `${MEASURE_NAMES[measure]} ${formatDecimal(day[measure]!)}`,
-                        )
-                        .join(' · ')}
+                      {summary(day)}
                     </span>
                   </button>
                 </li>
@@ -138,7 +143,6 @@ function EntryForm({ date, today, current, onDate }: FormProps) {
 
   const field = (measure: Measure) => (
     <Field
-      key={measure}
       label={`${MEASURE_NAMES[measure]} (${unitOf(measure)})`}
       name={measure}
       inputMode="decimal"
@@ -150,7 +154,7 @@ function EntryForm({ date, today, current, onDate }: FormProps) {
 
   return (
     <form onSubmit={submit} aria-label="Registar" className={card}>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 items-end gap-3">
         <Field
           label="Data"
           type="date"
@@ -160,7 +164,13 @@ function EntryForm({ date, today, current, onDate }: FormProps) {
           onChange={(event) => event.target.value && onDate(event.target.value)}
         />
         {field('weight_kg')}
-        {open && SIZES.map(field)}
+        {open &&
+          SIZES.map((measure) => (
+            // Ocupa a linha toda, para o lado direito e o esquerdo ficarem a par.
+            <div key={measure} className={measure === 'shoulders_cm' ? 'col-span-2' : undefined}>
+              {field(measure)}
+            </div>
+          ))}
       </div>
       {!open && (
         <button type="button" onClick={() => setOpen(true)} className={quiet}>

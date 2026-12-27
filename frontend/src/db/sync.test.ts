@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { GymDb, type Measures, type PlannedExercise, type Program, type SetType } from './db'
+import { GymDb, MEASURES, type Measures, type PlannedExercise, type Program, type SetType } from './db'
 import { bodyHistory, exerciseHistory, sameRange } from './queries'
 import {
   addSession,
@@ -287,15 +287,8 @@ test('remover uma linha apaga a série e renumera as seguintes', async () => {
   ])
 })
 
-const measured = (values: Partial<Measures>): Measures => ({
-  weight_kg: null,
-  waist_cm: null,
-  chest_cm: null,
-  arm_cm: null,
-  thigh_cm: null,
-  shoulders_cm: null,
-  ...values,
-})
+const measured = (values: Partial<Measures>) =>
+  ({ ...Object.fromEntries(MEASURES.map((measure) => [measure, null])), ...values }) as Measures
 
 test('uma medição por dia: corrige, envia-se e, vazia, apaga-se', async () => {
   await saveMetrics(db, '2026-12-01', measured({ weight_kg: 82.4 }))
@@ -319,15 +312,15 @@ test('o mesmo dia medido em dois aparelhos junta-se, e guardar deixa só um', as
   server.metrics.set('b', { ...other, ...measured({ weight_kg: 82 }), id: 'b', client_updated_at: recent })
   server.metrics.set('a', {
     ...other,
-    ...measured({ weight_kg: 83, arm_cm: 40 }),
+    ...measured({ weight_kg: 83, arm_left_cm: 40 }),
     id: 'a',
     client_updated_at: old,
   })
   await pull(db, userId)
-  expect(await bodyHistory(db)).toMatchObject([{ weight_kg: 82, arm_cm: 40 }])
-  await saveMetrics(db, '2026-12-01', measured({ weight_kg: 82, arm_cm: 40 }))
+  expect(await bodyHistory(db)).toMatchObject([{ weight_kg: 82, arm_left_cm: 40 }])
+  await saveMetrics(db, '2026-12-01', measured({ weight_kg: 82, arm_left_cm: 40 }))
   expect((await db.metrics.toArray()).filter((row) => !row.deleted_at)).toHaveLength(1)
-  expect(await bodyHistory(db)).toMatchObject([{ weight_kg: 82, arm_cm: 40 }])
+  expect(await bodyHistory(db)).toMatchObject([{ weight_kg: 82, arm_left_cm: 40 }])
 })
 
 test('ao atualizar a app, volta a receber tudo e mantém o que estava por enviar', async () => {

@@ -23,7 +23,20 @@ class BodyMetric(SyncedModel):
     """O que foi medido num dia. Só se preenche o que se mediu."""
 
     OWNER_PATH = "user"
-    MEASURES = ("weight_kg", "waist_cm", "chest_cm", "arm_cm", "thigh_cm", "shoulders_cm")
+    MEASURES = (
+        "weight_kg",
+        "waist_cm",
+        "chest_cm",
+        "shoulders_cm",
+        "arm_right_cm",
+        "arm_left_cm",
+        "forearm_right_cm",
+        "forearm_left_cm",
+        "thigh_right_cm",
+        "thigh_left_cm",
+        "calf_right_cm",
+        "calf_left_cm",
+    )
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="body_metrics"
@@ -40,9 +53,15 @@ class BodyMetric(SyncedModel):
     )
     waist_cm = centimetres("cintura")
     chest_cm = centimetres("peito")
-    arm_cm = centimetres("braço")
-    thigh_cm = centimetres("coxa")
     shoulders_cm = centimetres("ombros")
+    arm_right_cm = centimetres("braço direito")
+    arm_left_cm = centimetres("braço esquerdo")
+    forearm_right_cm = centimetres("antebraço direito")
+    forearm_left_cm = centimetres("antebraço esquerdo")
+    thigh_right_cm = centimetres("coxa direita")
+    thigh_left_cm = centimetres("coxa esquerda")
+    calf_right_cm = centimetres("panturrilha direita")
+    calf_left_cm = centimetres("panturrilha esquerda")
 
     class Meta:
         verbose_name = "medição"

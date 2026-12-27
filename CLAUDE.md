@@ -10,6 +10,8 @@
 - Fase 3 aprovada e feita: volume semanal por músculo, peso e medidas, e fotos de progresso.
 - Volume em `frontend/src/lib/volume.ts`: semana de segunda a domingo, comparada com o que o programa ativo pede. Mostra-se em `/historico?ver=musculos`.
 - Medições (`BodyMetric`, app `body`) seguem no `sync/` e gravam-se com `saveMetrics` (`db/records.ts`). O cálculo da média de 7 dias está em `frontend/src/lib/body.ts` e exige 3 pesagens.
+- Os membros medem-se de cada lado (`arm_right_cm`, `arm_left_cm`, ...). Uma medida nova entra em `BodyMetric` (servidor), em `MEASURES` (`db/db.ts`) e em `MEASURE_NAMES` (`labels.ts`).
+- `manage.py demo` cria de novo uma conta com 12 semanas de dados fictícios, só em desenvolvimento. O email e a palavra-passe estão em `backend/training/management/commands/demo.py`.
 - Uma tabela nova no `sync/` tem de entrar em `GymDb.synced`, numa versão nova do Dexie que apague o `cursor`: a versão anterior deitava fora o que não conhecia.
 - Fotos (`ProgressPhoto`) só com rede. O telemóvel redu-las e tira-lhes os metadados (`lib/photo.ts`). Ficam na base de dados, por decisão do fundador; antes de abrir a app a muitos utilizadores, passar para armazenamento de ficheiros.
 - Motor de progressão em `frontend/src/lib/progression.ts`, no cliente, para sugerir sem rede. Um método novo é uma função em `METHODS`, o seu nome em `PROGRESSION_STRATEGIES` (servidor) e em `STRATEGIES` (`labels.ts`), e os seus parâmetros em `ProgressionParamsSerializer`. Só se comparam sessões de dias com a mesma faixa de reps (`sameRange`, em `db/queries.ts`).
@@ -38,6 +40,7 @@
 
 **Desvios aprovados no plano da fase 3** (prevalecem sobre a secção 5):
 - As fotos são um modelo à parte, por data e posição (frente, lado, costas), com autorização própria (`User.photo_consent_at`).
+- `BodyMetric` tem braço, antebraço, coxa e panturrilha, direitos e esquerdos (pedido do fundador).
 
 ### Comandos
 

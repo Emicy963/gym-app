@@ -37,9 +37,15 @@ export const MEASURES = [
   'weight_kg',
   'waist_cm',
   'chest_cm',
-  'arm_cm',
-  'thigh_cm',
   'shoulders_cm',
+  'arm_right_cm',
+  'arm_left_cm',
+  'forearm_right_cm',
+  'forearm_left_cm',
+  'thigh_right_cm',
+  'thigh_left_cm',
+  'calf_right_cm',
+  'calf_left_cm',
 ] as const
 export type Measure = (typeof MEASURES)[number]
 export type Measures = Record<Measure, number | null>

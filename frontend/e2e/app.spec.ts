@@ -281,8 +281,11 @@ test('registar peso e medidas sem rede, e guardar uma foto sem a localização',
   await expect(page.getByRole('region', { name: 'Peso' })).toContainText('82,3 kg')
   await page.getByRole('button', { name: 'Juntar medidas' }).click()
   await page.getByLabel('Cintura (cm)').fill('81,5')
+  await page.getByLabel('Panturrilha esq. (cm)').fill('38,2')
   await page.getByRole('button', { name: 'Guardar alterações' }).click()
   await expect(page.getByRole('region', { name: 'Medidas' })).toContainText('81,5 cm')
+  await page.getByLabel('Medida', { exact: true }).selectOption('Panturrilha esq.')
+  await expect(page.getByRole('region', { name: 'Medidas' })).toContainText('38,2 cm')
 
   await context.setOffline(false)
   await page.getByRole('link', { name: 'Hoje' }).click()

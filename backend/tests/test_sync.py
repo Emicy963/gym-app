@@ -304,7 +304,7 @@ def test_body_metrics_sync_like_the_rest(client):
     assert push(client, metrics=[item]) == push(client, metrics=[item])
     received = pull(client)
     assert [m["weight_kg"] for m in received["metrics"]] == ["82.40"]
-    assert received["metrics"][0]["arm_cm"] is None
+    assert received["metrics"][0]["arm_right_cm"] is None
     newer = {**item, "weight_kg": 82, "client_updated_at": at(5)}
     assert statuses(push(client, metrics=[newer, item])["metrics"]) == ["applied", "stale"]
     assert BodyMetric.objects.get().weight_kg == 82
@@ -313,7 +313,7 @@ def test_body_metrics_sync_like_the_rest(client):
 
 
 def test_impossible_metrics_are_rejected(client):
-    bad = [metric_item(weight_kg=8), metric_item(arm_cm=900), metric_item(date="ontem")]
+    bad = [metric_item(weight_kg=8), metric_item(calf_left_cm=900), metric_item(date="ontem")]
     results = push(client, metrics=[*bad, metric_item()])["metrics"]
     assert statuses(results) == ["rejected"] * 3 + ["applied"]
 

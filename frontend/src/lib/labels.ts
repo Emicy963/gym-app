@@ -59,9 +59,15 @@ export const MEASURE_NAMES: Record<Measure, string> = {
   weight_kg: 'Peso',
   waist_cm: 'Cintura',
   chest_cm: 'Peito',
-  arm_cm: 'Braço',
-  thigh_cm: 'Coxa',
   shoulders_cm: 'Ombros',
+  arm_right_cm: 'Braço dir.',
+  arm_left_cm: 'Braço esq.',
+  forearm_right_cm: 'Antebraço dir.',
+  forearm_left_cm: 'Antebraço esq.',
+  thigh_right_cm: 'Coxa dir.',
+  thigh_left_cm: 'Coxa esq.',
+  calf_right_cm: 'Panturrilha dir.',
+  calf_left_cm: 'Panturrilha esq.',
 }
 
 export const POSES: Record<string, string> = { front: 'Frente', side: 'Lado', back: 'Costas' }
