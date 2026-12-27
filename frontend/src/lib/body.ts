@@ -1,25 +1,34 @@
-import type { Measure } from '../db/db'
+import type { BodyMetric, Measure } from '../db/db'
 import { addDays } from './dates'
 import { parseDecimal } from './decimal'
 
-type Weighing = { date: string; value: number }
+export type Weighing = { date: string; value: number }
+
+/** Só os dias em que esta medida foi feita. */
+export const valuesOf = (days: BodyMetric[], measure: Measure) =>
+  days.flatMap(({ id, date, [measure]: value }) => (value === null ? [] : [{ id, date, value }]))
 
 /** Com menos pesagens, um dia isolado pesava demais na média. */
 export const MIN_WEIGHINGS = 3
 
+/** As pesagens dos 7 dias que acabam em `date`. */
+export function weekOf(weighings: Weighing[], date: string): Weighing[] {
+  const from = addDays(date, -6)
+  return weighings.filter((w) => w.date >= from && w.date <= date)
+}
+
 /** Média das pesagens nos 7 dias que acabam em `date`, ou null se forem poucas. */
 export function weekAverage(weighings: Weighing[], date: string): number | null {
-  const from = addDays(date, -6)
-  const values = weighings.filter((w) => w.date >= from && w.date <= date).map((w) => w.value)
-  if (values.length < MIN_WEIGHINGS) return null
-  return values.reduce((sum, value) => sum + value, 0) / values.length
+  const week = weekOf(weighings, date)
+  if (week.length < MIN_WEIGHINGS) return null
+  return week.reduce((sum, w) => sum + w.value, 0) / week.length
 }
 
 export const oneDecimal = (value: number) => Math.round(value * 10) / 10
 
 /** Diferença com sinal: +0,3 ou −0,3. */
-export function signed(value: number): string {
-  const rounded = oneDecimal(value)
+export function signed(value: number, decimals = 1): string {
+  const rounded = Number(value.toFixed(decimals))
   const text = String(Math.abs(rounded)).replace('.', ',')
   return rounded === 0 ? '0' : `${rounded > 0 ? '+' : '−'}${text}`
 }

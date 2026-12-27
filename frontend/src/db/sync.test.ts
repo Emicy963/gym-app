@@ -4,15 +4,18 @@ import Dexie from 'dexie'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { GymDb, MEASURES, type Measures, type PlannedExercise, type Program, type SetType } from './db'
-import { bodyHistory, exerciseHistory, sameRange } from './queries'
+import { bodyHistory, exerciseHistory, nutritionStatus, sameRange } from './queries'
 import {
   addSession,
   addSet,
+  addTarget,
   deleteSession,
   deleteSet,
+  endPhase,
   nextTimestamp,
   removeRow,
   saveMetrics,
+  startPhase,
   updateSet,
 } from './records'
 import { fromServer, pull, push, startSync, type SyncStatus } from './sync'
@@ -24,6 +27,8 @@ class FakeServer {
   sessions = new Map<string, Item>()
   sets = new Map<string, Item>()
   metrics = new Map<string, Item>()
+  phases = new Map<string, Item>()
+  targets = new Map<string, Item>()
   mode: 'ok' | 'offline' | 'expired' | 'down' = 'ok'
   posts = 0
   duringPost: () => Promise<unknown> = async () => undefined
@@ -39,17 +44,25 @@ class FakeServer {
         sessions: [...this.sessions.values()],
         sets: [...this.sets.values()],
         metrics: [...this.metrics.values()],
+        phases: [...this.phases.values()],
+        targets: [...this.targets.values()],
       })
     }
     this.posts++
     const body = JSON.parse(init.body as string) as Record<
-      'sessions' | 'sets' | 'metrics',
+      'sessions' | 'sets' | 'metrics' | 'phases' | 'targets',
       Item[]
     >
     await this.duringPost()
     return Response.json({
       sessions: body.sessions.map((item) => this.upsert(this.sessions, item)),
       metrics: body.metrics.map((item) => this.upsert(this.metrics, item)),
+      phases: body.phases.map((item) => this.upsert(this.phases, item)),
+      targets: body.targets.map((item) =>
+        this.phases.has(item.phase as string)
+          ? this.upsert(this.targets, item)
+          : { id: item.id, status: 'rejected', errors: { phase: ['desconhecida'] } },
+      ),
       sets: body.sets.map((item) =>
         this.sessions.has(item.session as string) && (item.reps as number) >= 0
           ? this.upsert(this.sets, item)
@@ -321,6 +334,59 @@ test('o mesmo dia medido em dois aparelhos junta-se, e guardar deixa só um', as
   await saveMetrics(db, '2026-12-01', measured({ weight_kg: 82, arm_left_cm: 40 }))
   expect((await db.metrics.toArray()).filter((row) => !row.deleted_at)).toHaveLength(1)
   expect(await bodyHistory(db)).toMatchObject([{ weight_kg: 82, arm_left_cm: 40 }])
+})
+
+const PHASE = {
+  kind: 'cut' as const,
+  end_date: null,
+  rate_min: -1,
+  rate_max: -0.5,
+  resting_kcal: 1850,
+}
+const TARGET = {
+  kcal: 2300,
+  protein_g: 185,
+  fat_g: 65,
+  carbs_g: 245,
+  reason: 'start' as const,
+  accepted: true,
+  weekly_change_kg: null,
+}
+const start = (date: string) =>
+  startPhase(db, { ...PHASE, start_date: date }, { ...TARGET, date })
+
+test('uma fase nova acaba a anterior na véspera, e uma do mesmo dia substitui-a', async () => {
+  await start('2026-12-01')
+  await start('2026-12-20')
+  await start('2026-12-20')
+  const phases = (await db.phases.toArray()).filter((row) => !row.deleted_at)
+  expect(phases.map((row) => [row.start_date, row.end_date]).toSorted()).toEqual([
+    ['2026-12-01', '2026-12-19'],
+    ['2026-12-20', null],
+  ])
+  const status = await nutritionStatus(db, '2026-12-20')
+  expect(status.history).toHaveLength(2)
+  expect(status.earliestStart).toBe('2026-12-02')
+  await push(db, userId)
+  expect(await db.countUnsynced()).toBe(0)
+  expect(server.targets.size).toBe(3)
+
+  await endPhase(db, '2026-12-24')
+  expect((await nutritionStatus(db, '2026-12-25')).phase).toBeUndefined()
+  expect((await nutritionStatus(db, '2026-12-25')).history).toHaveLength(2)
+})
+
+test('uma proposta recusada não muda a meta, mas adia a revisão', async () => {
+  await start('2026-12-01')
+  const { phase, reviewOn } = await nutritionStatus(db, '2026-12-22')
+  expect(reviewOn).toBe('2026-12-22')
+  const refused = { ...TARGET, kcal: 2150, reason: 'above' as const, accepted: false }
+  await addTarget(db, phase!.id, { ...refused, date: '2026-12-22' })
+  expect(await nutritionStatus(db, '2026-12-22')).toMatchObject({
+    target: { kcal: 2300 },
+    due: false,
+    reviewOn: '2027-01-05',
+  })
 })
 
 test('ao atualizar a app, volta a receber tudo e mantém o que estava por enviar', async () => {

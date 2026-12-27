@@ -1,7 +1,8 @@
-/** Única via de escrita local de sessões, séries e medições: marca sempre o que falta enviar. */
-import type { BodyMetric, GymDb, Measures, Session, SetLog } from './db'
+/** Única via de escrita local do que se sincroniza: marca sempre o que falta enviar. */
+import { addDays } from '../lib/dates'
+import type { GymDb, Measures, NutritionTarget, Phase, Session, SetLog, Synced } from './db'
 
-type Managed = 'id' | 'client_updated_at' | 'deleted_at' | 'sync' | 'errors'
+type Managed = keyof Synced
 export type NewSession = Omit<Session, Managed>
 export type NewSet = Omit<SetLog, Managed>
 
@@ -86,7 +87,40 @@ export async function saveMetrics(db: GymDb, date: string, values: Measures) {
   })
 }
 
-const touch = (row: Session | SetLog | BodyMetric) => ({
+export type NewPhase = Omit<Phase, Managed>
+export type NewTarget = Omit<NutritionTarget, Managed | 'phase'>
+
+/** Começa uma fase. A anterior acaba na véspera; uma que tenha começado no mesmo dia sai. */
+export async function startPhase(db: GymDb, phase: NewPhase, target: NewTarget) {
+  await db.transaction('rw', db.phases, db.targets, async () => {
+    await endPhase(db, addDays(phase.start_date, -1))
+    const id = await db.phases.add({ ...phase, ...fresh() })
+    await addTarget(db, id, target)
+  })
+}
+
+/** Nenhuma fase passa do dia `last`. As que só começariam depois apagam-se, com as metas. */
+export async function endPhase(db: GymDb, last: string) {
+  await db.transaction('rw', db.phases, db.targets, async () => {
+    const deleted_at = new Date().toISOString()
+    for (const phase of await db.phases.filter((row) => !row.deleted_at).toArray()) {
+      if (phase.start_date > last) {
+        await db.phases.put({ ...phase, ...touch(phase), deleted_at })
+        await db.targets.where({ phase: phase.id }).modify((row) => {
+          Object.assign(row, touch(row), { deleted_at })
+        })
+      } else if (!phase.end_date || phase.end_date > last) {
+        await db.phases.put({ ...phase, ...touch(phase), end_date: last })
+      }
+    }
+  })
+}
+
+export async function addTarget(db: GymDb, phase: string, target: NewTarget) {
+  await db.targets.add({ ...target, phase, ...fresh() })
+}
+
+const touch = (row: Synced) => ({
   client_updated_at: nextTimestamp(row.client_updated_at),
   sync: 'dirty' as const,
   errors: undefined,

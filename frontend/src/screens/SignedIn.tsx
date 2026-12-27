@@ -13,6 +13,7 @@ import { ExerciseForm } from './ExerciseForm'
 import { ExerciseHistory } from './ExerciseHistory'
 import { Exercises } from './Exercises'
 import { History } from './History'
+import { Phase } from './Phase'
 import { Photos } from './Photos'
 import { Profile } from './Profile'
 import { ProgramEditor } from './ProgramEditor'
@@ -32,6 +33,7 @@ const router = createBrowserRouter([
       { path: '/perfil', element: <Profile /> },
     ],
   },
+  { path: '/corpo/fase', element: <Phase /> },
   { path: '/corpo/fotos', element: <Photos /> },
   { path: '/treino/:sessionId', element: <Workout /> },
   { path: '/programas/novo', element: <ProgramEditor /> },

@@ -1,10 +1,15 @@
 import Dexie from 'dexie'
 
+import { valuesOf, weekAverage, type Weighing } from '../lib/body'
+import { addDays } from '../lib/dates'
+import { nextReview, type Pace, paceOn } from '../lib/nutrition'
 import { suggestNext } from '../lib/progression'
 import {
   type BodyMetric,
   type GymDb,
   MEASURES,
+  type NutritionTarget,
+  type Phase,
   type PlannedExercise,
   type Program,
   type Session,
@@ -120,6 +125,62 @@ export async function bodyHistory(db: GymDb): Promise<BodyMetric[]> {
     days.set(row.date, merged)
   }
   return [...days.values()].toSorted((a, b) => a.date.localeCompare(b.date))
+}
+
+export interface NutritionStatus {
+  /** A fase em curso e a meta em vigor. */
+  phase?: Phase
+  target?: NutritionTarget
+  /** Dia da próxima revisão; `due` quando já chegou. */
+  reviewOn?: string
+  due: boolean
+  /** Só com duas semanas inteiras dentro da fase. */
+  pace: Pace | null
+  /** Média de 7 dias. */
+  weight: number | null
+  weighings: Weighing[]
+  /** Todas as decisões, da mais recente para a mais antiga. */
+  history: { phase: Phase; target: NutritionTarget }[]
+  /** Uma fase nova não pode apagar as anteriores. */
+  earliestStart?: string
+}
+
+export async function nutritionStatus(db: GymDb, today: string): Promise<NutritionStatus> {
+  const [allPhases, allTargets, days] = await Promise.all([
+    db.phases.toArray(),
+    db.targets.toArray(),
+    bodyHistory(db),
+  ])
+  const weighings = valuesOf(days, 'weight_kg')
+  const phases = allPhases
+    .filter((row) => !row.deleted_at)
+    .toSorted((a, b) => b.start_date.localeCompare(a.start_date))
+  const byId = new Map(phases.map((row) => [row.id, row]))
+  const history = allTargets
+    .filter((row) => !row.deleted_at && byId.has(row.phase))
+    .toSorted(
+      (a, b) =>
+        b.date.localeCompare(a.date) || b.client_updated_at.localeCompare(a.client_updated_at),
+    )
+    .map((target) => ({ phase: byId.get(target.phase)!, target }))
+
+  const phase = phases.find(
+    (row) => row.start_date <= today && (!row.end_date || row.end_date >= today),
+  )
+  const own = history.filter((row) => row.phase === phase).map((row) => row.target)
+  const reviewOn = phase && own.length ? nextReview(phase, own[0]) : undefined
+  const earlier = phases.find((row) => row.start_date < today)
+  return {
+    phase,
+    target: own.find((row) => row.accepted),
+    reviewOn,
+    due: reviewOn !== undefined && reviewOn <= today,
+    pace: phase && phase.start_date <= addDays(today, -20) ? paceOn(weighings, today) : null,
+    weight: weekAverage(weighings, today),
+    weighings,
+    history,
+    earliestStart: earlier && addDays(earlier.start_date, 1),
+  }
 }
 
 const swapsKey = (sessionId: string) => `swaps:${sessionId}`

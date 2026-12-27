@@ -6,7 +6,7 @@ export type SyncState = 'synced' | 'dirty' | 'rejected'
 /** Só as de trabalho (`work`) contam para a progressão, o volume e o 1RM. */
 export type SetType = 'warmup' | 'feeder' | 'work'
 
-interface Synced {
+export interface Synced {
   id: string
   client_updated_at: string
   deleted_at: string | null
@@ -55,6 +55,44 @@ export interface BodyMetric extends Synced, Measures {
   date: string
 }
 
+export type PhaseKind = 'bulk' | 'cut' | 'maintenance'
+
+export interface Phase extends Synced {
+  kind: PhaseKind
+  start_date: string
+  /** Último dia, combinado ou não. */
+  end_date: string | null
+  /** Em % do peso por semana. */
+  rate_min: number
+  rate_max: number
+  resting_kcal: number
+}
+
+export interface Macros {
+  kcal: number
+  protein_g: number
+  fat_g: number
+  carbs_g: number
+}
+
+export type TargetReason =
+  | 'start'
+  | 'manual'
+  | 'on_pace'
+  | 'below'
+  | 'above'
+  | 'not_followed'
+  | 'floor'
+
+/** Uma linha por decisão: nunca se altera, para o histórico dizer o que mudou e porquê. */
+export interface NutritionTarget extends Synced, Macros {
+  phase: string
+  date: string
+  reason: TargetReason
+  accepted: boolean
+  weekly_change_kg: number | null
+}
+
 export interface Exercise {
   id: number
   name: string
@@ -99,6 +137,8 @@ export class GymDb extends Dexie {
   sessions!: Table<Session, string>
   sets!: Table<SetLog, string>
   metrics!: Table<BodyMetric, string>
+  phases!: Table<Phase, string>
+  targets!: Table<NutritionTarget, string>
   exercises!: Table<Exercise, number>
   programs!: Table<Program, number>
   meta!: Table<{ key: string; value: string }, string>
@@ -123,11 +163,17 @@ export class GymDb extends Dexie {
     this.version(3)
       .stores({ metrics: 'id, sync, date' })
       .upgrade((tx) => tx.table('meta').delete('cursor'))
+    this.version(4)
+      .stores({ phases: 'id, sync', targets: 'id, sync, phase' })
+      .upgrade((tx) => tx.table('meta').delete('cursor'))
   }
 
-  /** As tabelas que se sincronizam. As sessões primeiro: o servidor recusa séries sem sessão. */
+  /**
+   * As tabelas que se sincronizam, com o nome que têm no protocolo. Os pais primeiro: o servidor
+   * recusa séries sem sessão e metas sem fase.
+   */
   get synced() {
-    return [this.sessions, this.sets, this.metrics] as unknown as Table<Synced, string>[]
+    return [this.sessions, this.sets, this.metrics, this.phases, this.targets] as unknown as Table<Synced, string>[]
   }
 
   /** Quantos itens ainda não estão no servidor. */

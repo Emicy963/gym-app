@@ -4,25 +4,30 @@ import { Link } from 'react-router'
 
 import { Field } from '../components/Field'
 import { LineChart } from '../components/LineChart'
+import { MacroList, PaceText } from '../components/Nutrition'
 import { SelectField } from '../components/SelectField'
 import { type BodyMetric, type Measure, MEASURES, type Measures } from '../db/db'
-import { bodyHistory } from '../db/queries'
+import { bodyHistory, nutritionStatus } from '../db/queries'
 import { saveMetrics } from '../db/records'
-import { MIN_WEIGHINGS, oneDecimal, parseMeasure, signed, weekAverage } from '../lib/body'
+import {
+  MIN_WEIGHINGS,
+  oneDecimal,
+  parseMeasure,
+  signed,
+  valuesOf,
+  weekAverage,
+  weekOf,
+} from '../lib/body'
 import { useApp } from '../lib/context'
 import { addDays, localDate, shortDate } from '../lib/dates'
 import { formatDecimal } from '../lib/decimal'
-import { MEASURE_NAMES } from '../lib/labels'
+import { MEASURE_NAMES, PHASES } from '../lib/labels'
 import { card, page, primary, quiet, secondary, title } from '../lib/styles'
 
 const PAGE = 10
 const CHART_DAYS = 90
 const unitOf = (measure: Measure) => (measure === 'weight_kg' ? 'kg' : 'cm')
 const SIZES: Measure[] = MEASURES.filter((measure) => measure !== 'weight_kg')
-
-/** Só os dias em que esta medida foi feita. */
-const valuesOf = (days: BodyMetric[], measure: Measure) =>
-  days.flatMap(({ id, date, [measure]: value }) => (value === null ? [] : [{ id, date, value }]))
 
 /** Com muitas medidas mostra só quantas são: os valores veem-se ao tocar. */
 function summary(day: BodyMetric): string {
@@ -60,6 +65,7 @@ export function Body() {
         current={current}
         onDate={setDate}
       />
+      <PhaseCard today={today} />
       <Weight days={days} today={today} />
       <Sizes days={days} />
       <section aria-labelledby="photos" className={card}>
@@ -104,6 +110,33 @@ export function Body() {
         </section>
       )}
     </main>
+  )
+}
+
+function PhaseCard({ today }: { today: string }) {
+  const { db } = useApp()
+  const status = useLiveQuery(() => nutritionStatus(db, today), [db, today])
+  if (!status) return null
+  const { phase, target, due } = status
+  return (
+    <section aria-labelledby="phase" className={card}>
+      <h2 id="phase" className="font-semibold">
+        {phase ? PHASES[phase.kind] : 'Calorias e proteína'}
+      </h2>
+      {phase && target ? (
+        <>
+          <MacroList target={target} />
+          <PaceText status={status} phase={phase} />
+        </>
+      ) : (
+        <p className="text-sm text-muted">
+          Escolhe construção, definição ou manutenção e a app calcula as tuas metas.
+        </p>
+      )}
+      <Link to="/corpo/fase" className={due ? primary : secondary}>
+        {due ? 'Rever as calorias' : phase ? 'Ver a fase' : 'Escolher fase'}
+      </Link>
+    </section>
   )
 }
 
@@ -194,7 +227,7 @@ function Weight({ days, today }: { days: BodyMetric[]; today: string }) {
   if (!weighings.length) return null
   const average = weekAverage(weighings, today)
   const before = weekAverage(weighings, addDays(today, -7))
-  const recent = weighings.filter((w) => w.date >= addDays(today, -6) && w.date <= today).length
+  const recent = weekOf(weighings, today).length
   const points = weighings
     .filter((w) => w.date > addDays(today, -CHART_DAYS))
     .map((w) => ({ ...w, trend: weekAverage(weighings, w.date) }))

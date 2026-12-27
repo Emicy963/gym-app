@@ -22,7 +22,8 @@ test('sem 3 pesagens não há média', () => {
 })
 
 test('diferença com sinal e vírgula', () => {
-  expect([0.31, -0.26, 0.04, -0.04].map(signed)).toEqual(['+0,3', '−0,3', '0', '0'])
+  expect([0.31, -0.26, 0.04, -0.04].map((value) => signed(value))).toEqual(['+0,3', '−0,3', '0', '0'])
+  expect(signed(0.25, 2)).toBe('+0,25')
 })
 
 test('lê medidas com vírgula e recusa valores impossíveis', () => {

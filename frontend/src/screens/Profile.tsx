@@ -1,27 +1,25 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { type FormEvent, useState } from 'react'
 
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Field } from '../components/Field'
 import { SelectField } from '../components/SelectField'
+import { nutritionStatus } from '../db/queries'
 import { api, ApiError } from '../lib/api'
+import { oneDecimal } from '../lib/body'
 import { useApp } from '../lib/context'
 import { localDate } from '../lib/dates'
+import { formatDecimal } from '../lib/decimal'
 import { ACTIVITY_LEVELS, SEXES } from '../lib/labels'
+import { type Athlete, bmi } from '../lib/nutrition'
 import { useAction, useRemote } from '../lib/remote'
 import { card, page, primary, quiet, secondary, title } from '../lib/styles'
-
-interface Me {
-  sex: string
-  birth_date: string | null
-  height_cm: number | null
-  activity_level: string
-}
 
 const UNSET: [string, string] = ['', 'Por preencher']
 
 export function Profile() {
   const { account, leave } = useApp()
-  const me = useRemote<Me>('me/')
+  const me = useRemote<Athlete>('me/')
   const [message, setMessage] = useState<string>()
 
   return (
@@ -45,7 +43,7 @@ export function Profile() {
   )
 }
 
-function Details({ me }: { me: Me }) {
+function Details({ me }: { me: Athlete }) {
   const { run, busy, error } = useAction()
   const [saved, setSaved] = useState(false)
   const errors = error instanceof ApiError && error.status === 400 ? error.fields : {}
@@ -65,7 +63,8 @@ function Details({ me }: { me: Me }) {
   return (
     <form onSubmit={submit} onChange={() => setSaved(false)} className="flex flex-col gap-4">
       <p className="text-sm text-soft">
-        Opcional por agora. Vai servir para calcular as calorias e a proteína.
+        Serve para calcular as calorias e a proteína de cada fase. Mudá-lo não altera uma fase já
+        começada.
       </p>
       <SelectField
         label="Sexo"
@@ -99,7 +98,23 @@ function Details({ me }: { me: Me }) {
         Guardar perfil
       </button>
       {saved && <p role="status">Perfil guardado.</p>}
+      {me.height_cm && <Bmi height={me.height_cm} />}
     </form>
+  )
+}
+
+function Bmi({ height }: { height: number }) {
+  const { db } = useApp()
+  const weight = useLiveQuery(
+    async () => (await nutritionStatus(db, localDate(new Date()))).weight,
+    [db],
+  )
+  if (!weight) return null
+  return (
+    <p className="text-sm text-muted">
+      IMC: {formatDecimal(oneDecimal(bmi(weight, height)))}. Só informativo: não distingue músculo de
+      gordura.
+    </p>
   )
 }
 
@@ -129,8 +144,8 @@ function Export() {
   return (
     <section aria-label="Os meus dados" className={card}>
       <p className="text-sm text-soft">
-        Descarrega uma cópia da conta, dos programas, dos exercícios, de todos os treinos e
-        das medidas. As fotos vão num ficheiro à parte.
+        Descarrega uma cópia da conta, dos programas, dos exercícios, de todos os treinos, das
+        medidas, das fases e das metas. As fotos vão num ficheiro à parte.
       </p>
       <button type="button" disabled={busy} onClick={download} className={secondary}>
         Exportar os meus dados
@@ -167,8 +182,8 @@ function DeleteAccount() {
     <form onSubmit={submit} className={card}>
       <h2 className="font-semibold">Eliminar conta</h2>
       <p className="text-sm text-soft">
-        Apaga a conta e todos os treinos, programas, exercícios, medidas e fotos, no servidor e
-        neste telemóvel.
+        Apaga a conta e todos os treinos, programas, exercícios, medidas, fases e fotos, no
+        servidor e neste telemóvel.
       </p>
       <Field
         label="Palavra-passe"

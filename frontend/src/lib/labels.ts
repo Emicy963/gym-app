@@ -1,4 +1,4 @@
-import type { Measure, SetType } from '../db/db'
+import type { Measure, PhaseKind, SetType, TargetReason } from '../db/db'
 
 export const MUSCLES: Record<string, string> = {
   chest: 'Peito',
@@ -72,6 +72,36 @@ export const MEASURE_NAMES: Record<Measure, string> = {
 
 export const POSES: Record<string, string> = { front: 'Frente', side: 'Lado', back: 'Costas' }
 
+export const PHASES: Record<PhaseKind, string> = {
+  bulk: 'Construção',
+  cut: 'Definição',
+  maintenance: 'Manutenção',
+}
+
+const OFF_PACE: Record<PhaseKind, Record<'below' | 'above', string>> = {
+  bulk: {
+    below: 'O peso subiu menos do que o alvo',
+    above: 'O peso subiu mais do que o alvo',
+  },
+  cut: {
+    below: 'O peso desceu mais do que o alvo',
+    above: 'O peso desceu menos do que o alvo',
+  },
+  maintenance: { below: 'O peso desceu', above: 'O peso subiu' },
+}
+
+/** O motivo de uma meta, nas palavras da fase. */
+export function reasonText(kind: PhaseKind, reason: TargetReason): string {
+  if (reason === 'below' || reason === 'above') return OFF_PACE[kind][reason]
+  return {
+    start: 'Início da fase',
+    manual: 'Alterada por ti',
+    on_pace: 'O peso está no ritmo certo',
+    not_followed: 'Calorias não cumpridas',
+    floor: 'Descer mais ficava abaixo do que gastas em repouso',
+  }[reason]
+}
+
 export const STRATEGIES: Record<string, string> = {
   double: 'Dupla progressão',
   linear: 'Progressão linear',
@@ -79,5 +109,17 @@ export const STRATEGIES: Record<string, string> = {
 }
 
 export const ACTIONS = { up: 'Sobe a carga', hold: 'Mantém a carga', down: 'Baixa a carga' }
+
+export const LEVELS: Record<string, string> = {
+  beginner: 'Iniciante',
+  intermediate: 'Intermédio',
+  advanced: 'Avançado',
+}
+
+export const FOCUSES: Record<string, string> = {
+  balanced: 'Corpo equilibrado',
+  glutes: 'Glúteos e pernas',
+  v_taper: 'Shape em V (Classic)',
+}
 
 export const WEEKDAYS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo']

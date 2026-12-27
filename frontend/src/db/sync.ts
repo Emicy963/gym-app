@@ -2,30 +2,21 @@
 import { liveQuery, type Table } from 'dexie'
 
 import { api, ApiError, isUnreachable } from '../lib/api'
-import {
-  type BodyMetric,
-  type Exercise,
-  type GymDb,
-  MEASURES,
-  type Program,
-  type Session,
-  type SetLog,
-} from './db'
+import { type Exercise, type GymDb, MEASURES, type Program, type Synced } from './db'
 
 const MAX_ITEMS = 500
 const RETRY_MS = 30_000
 
-type Row = Session | SetLog | BodyMetric
 type Result =
   | { status: 'applied' }
   | { status: 'stale'; current: Record<string, unknown> }
   | { status: 'rejected'; errors: unknown }
 
 const DATE_FIELDS = ['client_updated_at', 'deleted_at', 'started_at', 'ended_at', 'performed_at']
-const NUMBER_FIELDS = ['load_kg', ...MEASURES]
+const NUMBER_FIELDS = ['load_kg', ...MEASURES, 'rate_min', 'rate_max', 'weekly_change_kg']
 
 /** O servidor responde com o fuso de Luanda e os decimais em texto; cá dentro é UTC e número. */
-export function fromServer<T extends Row>(item: Record<string, unknown>): T {
+export function fromServer<T extends Synced>(item: Record<string, unknown>): T {
   const row: Record<string, unknown> = { ...item, sync: 'synced' }
   for (const field of DATE_FIELDS) {
     if (typeof row[field] === 'string') row[field] = new Date(row[field]).toISOString()
@@ -36,46 +27,39 @@ export function fromServer<T extends Row>(item: Record<string, unknown>): T {
   return row as unknown as T
 }
 
-function toServer({ sync: _sync, errors: _errors, ...item }: Row) {
+function toServer({ sync: _sync, errors: _errors, ...item }: Synced) {
   return item
 }
 
 export async function push(db: GymDb, userId: number): Promise<void> {
   for (;;) {
-    // As sessões vão primeiro: o servidor recusa séries de uma sessão que não conhece.
-    const sessions = await db.sessions.where({ sync: 'dirty' }).limit(MAX_ITEMS).toArray()
-    const room = MAX_ITEMS - sessions.length
-    const sets = await db.sets.where({ sync: 'dirty' }).limit(room).toArray()
-    const metrics = await db.metrics
-      .where({ sync: 'dirty' })
-      .limit(room - sets.length)
-      .toArray()
-    if (!sessions.length && !sets.length && !metrics.length) return
+    const batch: Record<string, Synced[]> = {}
+    let room = MAX_ITEMS
+    for (const table of db.synced) {
+      batch[table.name] = await table.where({ sync: 'dirty' }).limit(room).toArray()
+      room -= batch[table.name].length
+    }
+    if (room === MAX_ITEMS) return
 
-    type Results = Record<'sessions' | 'sets' | 'metrics', Result[]>
-    const results = await api<Results>('POST', 'sync/', {
+    const results = await api<Record<string, Result[]>>('POST', 'sync/', {
       userId,
-      body: {
-        sessions: sessions.map(toServer),
-        sets: sets.map(toServer),
-        metrics: metrics.map(toServer),
-      },
+      body: Object.fromEntries(
+        Object.entries(batch).map(([name, rows]) => [name, rows.map(toServer)]),
+      ),
     })
     await db.transaction('rw', db.synced, async () => {
-      await settle(db.sessions, sessions, results.sessions)
-      await settle(db.sets, sets, results.sets)
-      await settle(db.metrics, metrics, results.metrics)
+      for (const table of db.synced) await settle(table, batch[table.name], results[table.name])
     })
   }
 }
 
-async function settle<T extends Row>(table: Table<T, string>, sent: T[], results: Result[]) {
+async function settle(table: Table<Synced, string>, sent: Synced[], results: Result[]) {
   for (const [index, item] of sent.entries()) {
     const local = await table.get(item.id)
     // Mudou enquanto o pedido ia a caminho: continua por enviar.
     if (!local || local.client_updated_at !== item.client_updated_at) continue
     const result = results[index]
-    if (result.status === 'stale') await table.put(fromServer<T>(result.current))
+    if (result.status === 'stale') await table.put(fromServer(result.current))
     else if (result.status === 'applied') await table.put({ ...local, sync: 'synced' })
     else await table.put({ ...local, sync: 'rejected', errors: result.errors })
   }
@@ -85,13 +69,16 @@ export async function pull(db: GymDb, userId: number): Promise<void> {
   const cursor = (await db.meta.get('cursor'))?.value
   const query = cursor ? `?${new URLSearchParams({ since: cursor })}` : ''
   type Items = Record<string, unknown>[]
-  type Pulled = Record<'sessions' | 'sets' | 'metrics', Items> & { cursor: string }
-  const data = await api<Pulled>('GET', `sync/${query}`, { userId })
+  const { cursor: next, ...changed } = await api<{ cursor: string } & Record<string, unknown>>(
+    'GET',
+    `sync/${query}`,
+    { userId },
+  )
   await db.transaction('rw', [...db.synced, db.meta], async () => {
-    await merge(db.sessions, data.sessions.map(fromServer<Session>))
-    await merge(db.sets, data.sets.map(fromServer<SetLog>))
-    await merge(db.metrics, data.metrics.map(fromServer<BodyMetric>))
-    await db.meta.put({ key: 'cursor', value: data.cursor })
+    for (const table of db.synced) {
+      await merge(table, (changed[table.name] as Items).map(fromServer<Synced>))
+    }
+    await db.meta.put({ key: 'cursor', value: next })
   })
 
   const [exercises, programs] = await Promise.all([
@@ -107,7 +94,7 @@ export async function pull(db: GymDb, userId: number): Promise<void> {
 }
 
 /** Nunca substitui o que ainda não foi aceite pelo servidor. */
-async function merge<T extends Row>(table: Table<T, string>, rows: T[]) {
+async function merge(table: Table<Synced, string>, rows: Synced[]) {
   const locals = await table.bulkGet(rows.map((row) => row.id))
   await table.bulkPut(rows.filter((_, i) => (locals[i]?.sync ?? 'synced') === 'synced'))
 }

@@ -6,10 +6,10 @@ import { HistoryLinks } from '../components/HistoryLinks'
 import type { TrainingDay } from '../db/db'
 import { addSession } from '../db/records'
 import type { SyncStatus } from '../db/sync'
-import { suggestionFor } from '../db/queries'
+import { nutritionStatus, suggestionFor } from '../db/queries'
 import { useApp } from '../lib/context'
 import { localDate, mondayOf, shortDate, weekday } from '../lib/dates'
-import { ACTIONS, WEEKDAYS } from '../lib/labels'
+import { ACTIONS, PHASES, WEEKDAYS } from '../lib/labels'
 import { formatDecimal } from '../lib/decimal'
 import { countSets, workoutItems } from '../lib/workout'
 import { card, page, primary, secondary, title } from '../lib/styles'
@@ -155,6 +155,8 @@ export function Today() {
         </section>
       )}
 
+      <Nutrition today={localDate(now)} />
+
       {finished.length > 0 && (
         <section aria-labelledby="history" className="flex flex-col gap-2">
           <h2 id="history" className="font-semibold">
@@ -182,6 +184,25 @@ export function Today() {
 
       <SyncPanel />
     </main>
+  )
+}
+
+/** As metas do dia. Sem fase em curso, não ocupa espaço. */
+function Nutrition({ today }: { today: string }) {
+  const { db } = useApp()
+  const status = useLiveQuery(() => nutritionStatus(db, today), [db, today])
+  if (!status?.phase || !status.target) return null
+  return (
+    <section aria-label="Metas de hoje" className={card}>
+      <p className="text-sm text-muted">{PHASES[status.phase.kind]}</p>
+      <p className="num text-2xl font-semibold">
+        {status.target.kcal} kcal{' '}
+        <span className="text-xl text-muted">· {status.target.protein_g} g de proteína</span>
+      </p>
+      <Link to="/corpo/fase" className={secondary}>
+        {status.due ? 'Rever as calorias' : 'Ver a fase'}
+      </Link>
+    </section>
   )
 }
 
