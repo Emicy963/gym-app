@@ -30,6 +30,7 @@ class User(AbstractUser):
     email = models.EmailField("email", unique=True)
     consent_at = models.DateTimeField("consentimento dado em", null=True, blank=True)
     consent_version = models.CharField("versão do consentimento", max_length=20, blank=True)
+    photo_consent_at = models.DateTimeField("autorizou fotos em", null=True, blank=True)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []

@@ -7,9 +7,10 @@ from django.db import connection
 from django.utils import timezone
 
 from accounts.models import User
+from body.models import BodyMetric
 from training.models import Exercise, Session, SetLog
 
-from .test_isolation import make_exercise, make_program, make_set
+from .test_isolation import make_exercise, make_metric, make_program, make_set
 
 URL = "/api/v1/sync/"
 T0 = datetime(2026, 12, 1, 18, 0, tzinfo=UTC)
@@ -60,8 +61,21 @@ def client(ana, client_for):
     return client_for(ana)
 
 
-def push(client, sessions=(), sets=()):
-    response = client.post(URL, {"sessions": sessions, "sets": sets}, format="json")
+def metric_item(**changes):
+    return {
+        "id": str(uuid.uuid4()),
+        "client_updated_at": at(0),
+        "deleted_at": None,
+        "date": "2026-12-01",
+        "weight_kg": "82.4",
+        **changes,
+    }
+
+
+def push(client, sessions=(), sets=(), metrics=()):
+    response = client.post(
+        URL, {"sessions": sessions, "sets": sets, "metrics": metrics}, format="json"
+    )
     assert response.status_code == 200, response.content
     return response.json()
 
@@ -283,3 +297,33 @@ def test_set_type_is_required_and_stored(client, exercise):
     result = push(client, [session], [feeder, unknown, old_client])
     assert statuses(result["sets"]) == ["applied", "rejected", "rejected"]
     assert [item["set_type"] for item in pull(client)["sets"]] == ["feeder"]
+
+
+def test_body_metrics_sync_like_the_rest(client):
+    item = metric_item(waist_cm=81.5)
+    assert push(client, metrics=[item]) == push(client, metrics=[item])
+    received = pull(client)
+    assert [m["weight_kg"] for m in received["metrics"]] == ["82.40"]
+    assert received["metrics"][0]["arm_cm"] is None
+    newer = {**item, "weight_kg": 82, "client_updated_at": at(5)}
+    assert statuses(push(client, metrics=[newer, item])["metrics"]) == ["applied", "stale"]
+    assert BodyMetric.objects.get().weight_kg == 82
+    push(client, metrics=[{**newer, "deleted_at": at(6), "client_updated_at": at(6)}])
+    assert pull(client, received["cursor"])["metrics"][0]["deleted_at"]
+
+
+def test_impossible_metrics_are_rejected(client):
+    bad = [metric_item(weight_kg=8), metric_item(arm_cm=900), metric_item(date="ontem")]
+    results = push(client, metrics=[*bad, metric_item()])["metrics"]
+    assert statuses(results) == ["rejected"] * 3 + ["applied"]
+
+
+def test_cannot_touch_or_see_another_users_metrics(client, ana, rui):
+    theirs = make_metric(rui)
+    stolen = metric_item(id=str(theirs.pk), client_updated_at=timezone.now().isoformat())
+    result = push(client, metrics=[stolen])["metrics"]
+    assert statuses(result) == ["rejected"]
+    assert "current" not in str(result)
+    assert pull(client)["metrics"] == []
+    theirs.refresh_from_db()
+    assert (theirs.user, theirs.weight_kg) == (rui, 82)

@@ -22,7 +22,13 @@ class UserAdmin(BaseUserAdmin):
     ordering = ["email"]
     list_display = ["email", "is_active", "is_staff", "date_joined"]
     search_fields = ["email"]
-    readonly_fields = ["last_login", "date_joined", "consent_at", "consent_version"]
+    readonly_fields = [
+        "last_login",
+        "date_joined",
+        "consent_at",
+        "consent_version",
+        "photo_consent_at",
+    ]
     fieldsets = [
         (None, {"fields": ["email", "password"]}),
         ("Permissões", {"fields": ["is_active", "is_staff", "is_superuser", "groups"]}),

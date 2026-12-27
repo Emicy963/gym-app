@@ -1,5 +1,7 @@
 from django.urls import path
 
+from body.views import PhotoExportView
+
 from . import views
 
 urlpatterns = [
@@ -9,4 +11,5 @@ urlpatterns = [
     path("auth/logout/", views.LogoutView.as_view(), name="logout"),
     path("me/", views.MeView.as_view(), name="me"),
     path("me/export/", views.ExportView.as_view(), name="export"),
+    path("me/export/photos/", PhotoExportView.as_view(), name="export-photos"),
 ]

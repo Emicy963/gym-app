@@ -1,4 +1,4 @@
-"""Sincronização do registo de treino.
+"""Sincronização do registo de treino e das medições do corpo.
 
 GET  sync/?since=<cursor>  tudo o que mudou desde o cursor, incluindo apagados.
 POST sync/                 upsert por UUID; ganha o `client_updated_at` mais recente, por item.
@@ -20,6 +20,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.models import User
+from body.models import BodyMetric
 
 from .models import Exercise, Session, SetLog, TrainingDay
 
@@ -56,13 +57,22 @@ class SetLogSerializer(serializers.ModelSerializer):
         ]
 
 
+class BodyMetricSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField()
+
+    class Meta:
+        model = BodyMetric
+        fields = [*SYNC_FIELDS, "date", *BodyMetric.MEASURES]
+
+
 class PushSerializer(serializers.Serializer):
     # Cada item é validado à parte, para um inválido não travar a fila.
     sessions = serializers.ListField(default=list)
     sets = serializers.ListField(default=list)
+    metrics = serializers.ListField(default=list)
 
     def validate(self, attrs):
-        if len(attrs["sessions"]) + len(attrs["sets"]) > MAX_ITEMS:
+        if sum(map(len, attrs.values())) > MAX_ITEMS:
             raise serializers.ValidationError(f"No máximo {MAX_ITEMS} itens por pedido.")
         return attrs
 
@@ -94,14 +104,17 @@ class SyncView(APIView):
         now = self.lock_user()
         sessions = Session.objects.owned_by(request.user)
         sets = SetLog.objects.owned_by(request.user)
+        metrics = BodyMetric.objects.owned_by(request.user)
         if since := params.validated_data.get("since"):
             sessions = sessions.filter(updated_at__gte=since)
             sets = sets.filter(updated_at__gte=since)
+            metrics = metrics.filter(updated_at__gte=since)
         return Response(
             {
                 "cursor": now,
                 "sessions": SessionSerializer(sessions, many=True).data,
                 "sets": SetLogSerializer(sets, many=True).data,
+                "metrics": BodyMetricSerializer(metrics, many=True).data,
             }
         )
 
@@ -135,7 +148,16 @@ class SyncView(APIView):
         set_results = push_items(
             SetLogSerializer, batch.validated_data["sets"], user, now, prepare_set
         )
-        return Response({"sessions": session_results, "sets": set_results})
+
+        def prepare_metric(data):
+            data["user_id"] = user.pk
+
+        metric_results = push_items(
+            BodyMetricSerializer, batch.validated_data["metrics"], user, now, prepare_metric
+        )
+        return Response(
+            {"sessions": session_results, "sets": set_results, "metrics": metric_results}
+        )
 
 
 def push_items(serializer_class, items, user, now, prepare):
