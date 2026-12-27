@@ -8,10 +8,12 @@ import type { Account } from '../lib/account'
 import { api, ApiError } from '../lib/api'
 import { AppContext, type AppContextValue } from '../lib/context'
 import { AuthScreen } from './AuthScreen'
+import { Body } from './Body'
 import { ExerciseForm } from './ExerciseForm'
 import { ExerciseHistory } from './ExerciseHistory'
 import { Exercises } from './Exercises'
 import { History } from './History'
+import { Photos } from './Photos'
 import { Profile } from './Profile'
 import { ProgramEditor } from './ProgramEditor'
 import { Programs } from './Programs'
@@ -25,10 +27,12 @@ const router = createBrowserRouter([
       { path: '/', element: <Today /> },
       { path: '/historico', element: <History /> },
       { path: '/programas', element: <Programs /> },
+      { path: '/corpo', element: <Body /> },
       { path: '/exercicios', element: <Exercises /> },
       { path: '/perfil', element: <Profile /> },
     ],
   },
+  { path: '/corpo/fotos', element: <Photos /> },
   { path: '/treino/:sessionId', element: <Workout /> },
   { path: '/programas/novo', element: <ProgramEditor /> },
   { path: '/programas/:programId', element: <ProgramEditor /> },

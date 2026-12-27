@@ -1,5 +1,6 @@
 import { type PointerEvent, useState } from 'react'
 
+import { oneDecimal } from '../lib/body'
 import { shortDate } from '../lib/dates'
 import { formatDecimal } from '../lib/decimal'
 import { ticksFor } from '../lib/ticks'
@@ -8,6 +9,8 @@ export interface Point {
   id: string
   date: string
   value: number
+  /** Quando existe, é esta a linha, e os valores ficam só como pontos. */
+  trend?: number | null
 }
 
 const WIDTH = 360
@@ -31,7 +34,15 @@ export function LineChart({ points, label, unit }: { points: Point[]; label: str
     const share = end > start ? (times[i] - start) / (end - start) : i / (points.length - 1)
     return LEFT + share * (WIDTH - LEFT - RIGHT)
   }
-  const y = (value: number) => TOP + ((high - value) / (high - low)) * (HEIGHT - TOP - BOTTOM)
+  const smoothed = points.some((point) => point.trend != null)
+  const line = points.flatMap((point, i) => {
+    const value = smoothed ? point.trend : point.value
+    return value == null ? [] : [`${x(i)},${y(value)}`]
+  })
+
+  function y(value: number) {
+    return TOP + ((high - value) / (high - low)) * (HEIGHT - TOP - BOTTOM)
+  }
 
   const found = points.findIndex((point) => point.id === picked)
   const current = found < 0 ? points.length - 1 : found
@@ -54,13 +65,15 @@ export function LineChart({ points, label, unit }: { points: Point[]; label: str
           <span className="num text-xl font-semibold text-ink">
             {formatDecimal(points[current].value)} {unit}
           </span>{' '}
+          {points[current].trend != null &&
+            `· média ${formatDecimal(oneDecimal(points[current].trend))} `}
           · {shortDate(points[current].date)}
         </span>
       </figcaption>
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         role="img"
-        aria-label={`${label}: de ${formatDecimal(values[0])} para ${formatDecimal(values.at(-1)!)} ${unit}, em ${points.length} sessões`}
+        aria-label={`${label}: de ${formatDecimal(values[0])} para ${formatDecimal(values.at(-1)!)} ${unit}, em ${points.length} registos`}
         onPointerDown={pick}
         onPointerMove={pick}
         className="w-full touch-pan-y select-none"
@@ -92,13 +105,17 @@ export function LineChart({ points, label, unit }: { points: Point[]; label: str
           className="stroke-edge"
         />
         <polyline
-          points={points.map((point, i) => `${x(i)},${y(point.value)}`).join(' ')}
+          points={line.join(' ')}
           fill="none"
           strokeWidth={2}
           strokeLinejoin="round"
           strokeLinecap="round"
           className="stroke-target"
         />
+        {smoothed &&
+          points.map((point, i) => (
+            <circle key={point.id} cx={x(i)} cy={y(point.value)} r={2} className="fill-muted" />
+          ))}
         <circle
           cx={x(current)}
           cy={y(points[current].value)}

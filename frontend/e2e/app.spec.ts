@@ -205,8 +205,11 @@ test('a sugestão sobe a carga no treino seguinte, sem rede, e o histórico most
   // O mesmo histórico, a partir de Hoje: o treino, o músculo e o exercício.
   await page.getByRole('link', { name: '‹ Hoje' }).click()
   await page.getByRole('link', { name: 'Músculos' }).click()
-  await expect(page.getByRole('list', { name: 'Músculos' }).getByRole('link')).toHaveCount(1)
-  await page.getByRole('list', { name: 'Músculos' }).getByRole('link').click()
+  const trained = page.getByRole('list', { name: 'Músculos' }).getByRole('link', { name: /Último/ })
+  await expect(trained).toHaveCount(1)
+  await expect(trained).toContainText(new RegExp(`${planned} / \\d+`))
+  await trained.click()
+  await expect(page.getByRole('region', { name: 'Volume semanal' })).toContainText(/(Push|Pull): \d/)
   await expect(page.getByRole('list', { name: 'Sessões' })).toContainText('60 kg × 12')
   await page.getByRole('list', { name: 'Sessões' }).getByRole('link').click()
   await expect(page.getByRole('region', { name: '1RM estimado' })).toContainText('84 kg')
@@ -233,4 +236,76 @@ test('escolher top set no editor grava a descida do back-off', async ({ page }) 
   await expect(page.getByRole('heading', { name: 'Programas' })).toBeVisible()
   await edit()
   await expect(page.getByLabel(/^Baixar nas séries/)).toHaveValue('15')
+})
+
+/** Um JPEG verdadeiro, com um bloco Exif como o que as câmaras usam para a localização. */
+async function jpegWithExif(page: Page) {
+  const encoded = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    ;[canvas.width, canvas.height] = [1500, 2000]
+    canvas.getContext('2d')!.fillRect(0, 0, 900, 900)
+    return canvas.toDataURL('image/jpeg').split(',')[1]
+  })
+  const jpeg = Buffer.from(encoded, 'base64')
+  const exif = Buffer.from('Exif\0\0MM\0*\0\0\0\b\0\0GPS-SECRETO', 'latin1')
+  const header = Buffer.from([0xff, 0xe1, 0, exif.length + 2])
+  return Buffer.concat([jpeg.subarray(0, 2), header, exif, jpeg.subarray(2)])
+}
+
+test('registar peso e medidas sem rede, e guardar uma foto sem a localização', async ({
+  page,
+  context,
+}) => {
+  page.on('dialog', (dialog) => dialog.accept())
+  await register(page, 'corpo@example.com')
+  await expect(page.getByText('Sincronizado')).toBeVisible()
+  await context.setOffline(true)
+  await page.getByRole('link', { name: 'Corpo' }).click()
+  await page.getByLabel('Peso (kg)').fill('8')
+  await page.getByRole('button', { name: 'Guardar' }).click()
+  await expect(page.getByText('Valor inválido.')).toBeVisible()
+
+  const date = page.getByLabel('Data')
+  const today = await date.inputValue()
+  const back = (days: number) => {
+    const day = new Date(`${today}T12:00:00Z`)
+    day.setUTCDate(day.getUTCDate() - days)
+    return day.toISOString().slice(0, 10)
+  }
+  for (const [days, kg] of [[2, '82,4'], [1, '82,0'], [0, '82,5']] as const) {
+    await date.fill(back(days))
+    await page.getByLabel('Peso (kg)').fill(kg)
+    await page.getByRole('button', { name: 'Guardar' }).click()
+    await expect(page.getByRole('button', { name: 'Guardar alterações' })).toBeVisible()
+  }
+  await expect(page.getByRole('region', { name: 'Peso' })).toContainText('82,3 kg')
+  await page.getByRole('button', { name: 'Juntar medidas' }).click()
+  await page.getByLabel('Cintura (cm)').fill('81,5')
+  await page.getByRole('button', { name: 'Guardar alterações' }).click()
+  await expect(page.getByRole('region', { name: 'Medidas' })).toContainText('81,5 cm')
+
+  await context.setOffline(false)
+  await page.getByRole('link', { name: 'Hoje' }).click()
+  await page.getByRole('button', { name: 'Sincronizar agora' }).click()
+  await expect(page.getByText('Sincronizado')).toBeVisible()
+  await expect(page.getByText(/Por enviar/)).toBeHidden()
+
+  await page.getByRole('link', { name: 'Corpo' }).click()
+  await page.getByRole('link', { name: 'Ver fotos' }).click()
+  const original = await jpegWithExif(page)
+  expect(original.includes('GPS-SECRETO')).toBe(true)
+  await page
+    .getByLabel('Foto', { exact: true })
+    .setInputFiles({ name: 'foto.jpg', mimeType: 'image/jpeg', buffer: original })
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'Guardar foto' }).click()
+  const image = page.getByRole('img', { name: /^Frente/ })
+  await expect(image).toHaveJSProperty('naturalHeight', 1280)
+  const url = new URL((await image.getAttribute('src'))!, page.url()).href
+  const saved = await (await page.request.get(url)).body()
+  expect(saved.includes('Exif') || saved.includes('GPS-SECRETO')).toBe(false)
+
+  await page.getByRole('button', { name: /^Apagar Frente/ }).click()
+  await expect(image).toHaveCount(0)
+  expect((await page.request.get(url)).status()).toBe(404)
 })

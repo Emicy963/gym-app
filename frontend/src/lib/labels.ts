@@ -1,4 +1,4 @@
-import type { SetType } from '../db/db'
+import type { Measure, SetType } from '../db/db'
 
 export const MUSCLES: Record<string, string> = {
   chest: 'Peito',
@@ -54,6 +54,17 @@ export const SET_TYPES: Record<SetType, { name: string; short: string; help: str
     help: 'A série a sério, perto da falha. É a que conta para a progressão.',
   },
 }
+
+export const MEASURE_NAMES: Record<Measure, string> = {
+  weight_kg: 'Peso',
+  waist_cm: 'Cintura',
+  chest_cm: 'Peito',
+  arm_cm: 'Braço',
+  thigh_cm: 'Coxa',
+  shoulders_cm: 'Ombros',
+}
+
+export const POSES: Record<string, string> = { front: 'Frente', side: 'Lado', back: 'Costas' }
 
 export const STRATEGIES: Record<string, string> = {
   double: 'Dupla progressão',

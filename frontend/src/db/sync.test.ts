@@ -3,8 +3,8 @@ import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { GymDb, type PlannedExercise, type Program, type SetType } from './db'
-import { exerciseHistory, sameRange } from './queries'
+import { GymDb, type Measures, type PlannedExercise, type Program, type SetType } from './db'
+import { bodyHistory, exerciseHistory, sameRange } from './queries'
 import {
   addSession,
   addSet,
@@ -12,6 +12,7 @@ import {
   deleteSet,
   nextTimestamp,
   removeRow,
+  saveMetrics,
   updateSet,
 } from './records'
 import { fromServer, pull, push, startSync, type SyncStatus } from './sync'
@@ -22,6 +23,7 @@ type Item = Record<string, unknown> & { id: string; client_updated_at: string }
 class FakeServer {
   sessions = new Map<string, Item>()
   sets = new Map<string, Item>()
+  metrics = new Map<string, Item>()
   mode: 'ok' | 'offline' | 'expired' | 'down' = 'ok'
   posts = 0
   duringPost: () => Promise<unknown> = async () => undefined
@@ -36,13 +38,18 @@ class FakeServer {
         cursor: '2026-12-01T19:00:00+01:00',
         sessions: [...this.sessions.values()],
         sets: [...this.sets.values()],
+        metrics: [...this.metrics.values()],
       })
     }
     this.posts++
-    const body = JSON.parse(init.body as string) as { sessions: Item[]; sets: Item[] }
+    const body = JSON.parse(init.body as string) as Record<
+      'sessions' | 'sets' | 'metrics',
+      Item[]
+    >
     await this.duringPost()
     return Response.json({
       sessions: body.sessions.map((item) => this.upsert(this.sessions, item)),
+      metrics: body.metrics.map((item) => this.upsert(this.metrics, item)),
       sets: body.sets.map((item) =>
         this.sessions.has(item.session as string) && (item.reps as number) >= 0
           ? this.upsert(this.sets, item)
@@ -278,6 +285,67 @@ test('remover uma linha apaga a série e renumera as seguintes', async () => {
     [1, 1],
     [4, 3],
   ])
+})
+
+const measured = (values: Partial<Measures>): Measures => ({
+  weight_kg: null,
+  waist_cm: null,
+  chest_cm: null,
+  arm_cm: null,
+  thigh_cm: null,
+  shoulders_cm: null,
+  ...values,
+})
+
+test('uma medição por dia: corrige, envia-se e, vazia, apaga-se', async () => {
+  await saveMetrics(db, '2026-12-01', measured({ weight_kg: 82.4 }))
+  await push(db, userId)
+  await saveMetrics(db, '2026-12-01', measured({ weight_kg: 82, waist_cm: 81.5 }))
+  expect(await db.countUnsynced()).toBe(1)
+  await push(db, userId)
+  expect([...server.metrics.values()]).toMatchObject([{ weight_kg: 82, waist_cm: 81.5 }])
+
+  await saveMetrics(db, '2026-12-01', measured({}))
+  await saveMetrics(db, '2026-12-02', measured({}))
+  await push(db, userId)
+  expect(server.metrics.size).toBe(1)
+  expect([...server.metrics.values()][0].deleted_at).toBeTruthy()
+  expect(await bodyHistory(db)).toEqual([])
+})
+
+test('o mesmo dia medido em dois aparelhos junta-se, e guardar deixa só um', async () => {
+  const other = { deleted_at: null, date: '2026-12-01' }
+  const [old, recent] = ['2026-12-01T07:00:00Z', '2026-12-01T08:00:00Z']
+  server.metrics.set('b', { ...other, ...measured({ weight_kg: 82 }), id: 'b', client_updated_at: recent })
+  server.metrics.set('a', {
+    ...other,
+    ...measured({ weight_kg: 83, arm_cm: 40 }),
+    id: 'a',
+    client_updated_at: old,
+  })
+  await pull(db, userId)
+  expect(await bodyHistory(db)).toMatchObject([{ weight_kg: 82, arm_cm: 40 }])
+  await saveMetrics(db, '2026-12-01', measured({ weight_kg: 82, arm_cm: 40 }))
+  expect((await db.metrics.toArray()).filter((row) => !row.deleted_at)).toHaveLength(1)
+  expect(await bodyHistory(db)).toMatchObject([{ weight_kg: 82, arm_cm: 40 }])
+})
+
+test('ao atualizar a app, volta a receber tudo e mantém o que estava por enviar', async () => {
+  const old = new Dexie('gym-9998')
+  old.version(2).stores({
+    sessions: 'id, sync, started_at',
+    sets: 'id, sync, session, [exercise+performed_at]',
+    exercises: 'id',
+    programs: 'id',
+    meta: 'key',
+  })
+  await old.table('meta').add({ key: 'cursor', value: 'x' })
+  await old.table('sets').add({ ...SET, id: 'a', sync: 'dirty' })
+  old.close()
+  const upgraded = new GymDb(9998)
+  expect(await upgraded.meta.get('cursor')).toBeUndefined()
+  expect(await upgraded.countUnsynced()).toBe(1)
+  upgraded.close()
 })
 
 test('as séries guardadas pela versão anterior mantêm o tipo', async () => {

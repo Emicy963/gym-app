@@ -7,6 +7,11 @@
 
 - Fase 1 aprovada. Feito: 1 monorepo; 2 auth, perfis e base de permissões; 3 catálogo, programas, templates e clone; 4 sessões e `sync/`; 5 login, base local (Dexie) e sincronização do cliente; 6 Hoje e registo do treino; 7 programas, editor, exercícios e perfil; 8 PWA, testes E2E e imagem Docker. App publicada.
 - Fase 2 aprovada e feita: progressão, estagnação, histórico por exercício e 1RM.
+- Fase 3 aprovada e feita: volume semanal por músculo, peso e medidas, e fotos de progresso.
+- Volume em `frontend/src/lib/volume.ts`: semana de segunda a domingo, comparada com o que o programa ativo pede. Mostra-se em `/historico?ver=musculos`.
+- Medições (`BodyMetric`, app `body`) seguem no `sync/` e gravam-se com `saveMetrics` (`db/records.ts`). O cálculo da média de 7 dias está em `frontend/src/lib/body.ts` e exige 3 pesagens.
+- Uma tabela nova no `sync/` tem de entrar em `GymDb.synced`, numa versão nova do Dexie que apague o `cursor`: a versão anterior deitava fora o que não conhecia.
+- Fotos (`ProgressPhoto`) só com rede. O telemóvel redu-las e tira-lhes os metadados (`lib/photo.ts`). Ficam na base de dados, por decisão do fundador; antes de abrir a app a muitos utilizadores, passar para armazenamento de ficheiros.
 - Motor de progressão em `frontend/src/lib/progression.ts`, no cliente, para sugerir sem rede. Um método novo é uma função em `METHODS`, o seu nome em `PROGRESSION_STRATEGIES` (servidor) e em `STRATEGIES` (`labels.ts`), e os seus parâmetros em `ProgressionParamsSerializer`. Só se comparam sessões de dias com a mesma faixa de reps (`sameRange`, em `db/queries.ts`).
 - Histórico em `/historico`, a partir de Hoje: por treino, por músculo primário e por exercício (`trainingHistory` em `db/queries.ts`, `groupHistory` em `lib/history.ts`). Só conta treinos terminados e séries de trabalho.
 - Filtragem por dono em `backend/core/ownership.py`: cada modelo com dono define `OWNER_PATH`. Um modelo ou endpoint novo tem de entrar em `me/export/` e em `OWNED` (`tests/test_isolation.py`), senão os testes falham.
@@ -30,6 +35,9 @@
 - O RIR não bloqueia a subida de carga.
 - Só se desce a carga se todas as séries ficarem abaixo de `rep_min`, ou se alguma ficar em 2 sessões seguidas.
 - Um incremento acima de 10% da carga pede 2 reps além de `rep_max` em todas as séries.
+
+**Desvios aprovados no plano da fase 3** (prevalecem sobre a secção 5):
+- As fotos são um modelo à parte, por data e posição (frente, lado, costas), com autorização própria (`User.photo_consent_at`).
 
 ### Comandos
 

@@ -1,7 +1,15 @@
 import Dexie from 'dexie'
 
 import { suggestNext } from '../lib/progression'
-import type { GymDb, PlannedExercise, Program, Session, SetLog } from './db'
+import {
+  type BodyMetric,
+  type GymDb,
+  MEASURES,
+  type PlannedExercise,
+  type Program,
+  type Session,
+  type SetLog,
+} from './db'
 
 export interface Performance {
   session: Session
@@ -97,6 +105,21 @@ export async function suggestionFor(
         plan,
       ),
   }
+}
+
+/** Um registo por dia, do mais antigo para o mais recente. */
+export async function bodyHistory(db: GymDb): Promise<BodyMetric[]> {
+  const days = new Map<string, BodyMetric>()
+  const rows = (await db.metrics.toArray()).filter((row) => !row.deleted_at)
+  // Se dois dispositivos mediram no mesmo dia, junta-os; no mesmo campo, ganha o mais recente.
+  for (const row of rows.toSorted((a, b) =>
+    a.client_updated_at.localeCompare(b.client_updated_at),
+  )) {
+    const merged = { ...row }
+    for (const measure of MEASURES) merged[measure] ??= days.get(row.date)?.[measure] ?? null
+    days.set(row.date, merged)
+  }
+  return [...days.values()].toSorted((a, b) => a.date.localeCompare(b.date))
 }
 
 const swapsKey = (sessionId: string) => `swaps:${sessionId}`

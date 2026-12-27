@@ -129,11 +129,15 @@ function Export() {
   return (
     <section aria-label="Os meus dados" className={card}>
       <p className="text-sm text-soft">
-        Descarrega uma cópia da conta, dos programas, dos exercícios e de todos os treinos.
+        Descarrega uma cópia da conta, dos programas, dos exercícios, de todos os treinos e
+        das medidas. As fotos vão num ficheiro à parte.
       </p>
       <button type="button" disabled={busy} onClick={download} className={secondary}>
         Exportar os meus dados
       </button>
+      <a href="/api/v1/me/export/photos/" download className={secondary}>
+        Exportar as minhas fotos
+      </a>
       <ErrorMessage error={error} />
     </section>
   )
@@ -163,7 +167,8 @@ function DeleteAccount() {
     <form onSubmit={submit} className={card}>
       <h2 className="font-semibold">Eliminar conta</h2>
       <p className="text-sm text-soft">
-        Apaga a conta e todos os treinos, programas e exercícios, no servidor e neste telemóvel.
+        Apaga a conta e todos os treinos, programas, exercícios, medidas e fotos, no servidor e
+        neste telemóvel.
       </p>
       <Field
         label="Palavra-passe"

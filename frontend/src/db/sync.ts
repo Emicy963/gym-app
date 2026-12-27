@@ -2,26 +2,37 @@
 import { liveQuery, type Table } from 'dexie'
 
 import { api, ApiError, isUnreachable } from '../lib/api'
-import type { Exercise, GymDb, Program, Session, SetLog } from './db'
+import {
+  type BodyMetric,
+  type Exercise,
+  type GymDb,
+  MEASURES,
+  type Program,
+  type Session,
+  type SetLog,
+} from './db'
 
 const MAX_ITEMS = 500
 const RETRY_MS = 30_000
 
-type Row = Session | SetLog
+type Row = Session | SetLog | BodyMetric
 type Result =
   | { status: 'applied' }
   | { status: 'stale'; current: Record<string, unknown> }
   | { status: 'rejected'; errors: unknown }
 
 const DATE_FIELDS = ['client_updated_at', 'deleted_at', 'started_at', 'ended_at', 'performed_at']
+const NUMBER_FIELDS = ['load_kg', ...MEASURES]
 
-/** O servidor responde com o fuso de Luanda e a carga em texto; cá dentro é UTC e número. */
+/** O servidor responde com o fuso de Luanda e os decimais em texto; cá dentro é UTC e número. */
 export function fromServer<T extends Row>(item: Record<string, unknown>): T {
   const row: Record<string, unknown> = { ...item, sync: 'synced' }
   for (const field of DATE_FIELDS) {
     if (typeof row[field] === 'string') row[field] = new Date(row[field]).toISOString()
   }
-  if ('load_kg' in row) row.load_kg = Number(row.load_kg)
+  for (const field of NUMBER_FIELDS) {
+    if (typeof row[field] === 'string') row[field] = Number(row[field])
+  }
   return row as unknown as T
 }
 
@@ -34,16 +45,26 @@ export async function push(db: GymDb, userId: number): Promise<void> {
     // As sessões vão primeiro: o servidor recusa séries de uma sessão que não conhece.
     const sessions = await db.sessions.where({ sync: 'dirty' }).limit(MAX_ITEMS).toArray()
     const room = MAX_ITEMS - sessions.length
-    const sets = room ? await db.sets.where({ sync: 'dirty' }).limit(room).toArray() : []
-    if (!sessions.length && !sets.length) return
+    const sets = await db.sets.where({ sync: 'dirty' }).limit(room).toArray()
+    const metrics = await db.metrics
+      .where({ sync: 'dirty' })
+      .limit(room - sets.length)
+      .toArray()
+    if (!sessions.length && !sets.length && !metrics.length) return
 
-    const results = await api<{ sessions: Result[]; sets: Result[] }>('POST', 'sync/', {
+    type Results = Record<'sessions' | 'sets' | 'metrics', Result[]>
+    const results = await api<Results>('POST', 'sync/', {
       userId,
-      body: { sessions: sessions.map(toServer), sets: sets.map(toServer) },
+      body: {
+        sessions: sessions.map(toServer),
+        sets: sets.map(toServer),
+        metrics: metrics.map(toServer),
+      },
     })
-    await db.transaction('rw', db.sessions, db.sets, async () => {
+    await db.transaction('rw', db.synced, async () => {
       await settle(db.sessions, sessions, results.sessions)
       await settle(db.sets, sets, results.sets)
+      await settle(db.metrics, metrics, results.metrics)
     })
   }
 }
@@ -63,11 +84,13 @@ async function settle<T extends Row>(table: Table<T, string>, sent: T[], results
 export async function pull(db: GymDb, userId: number): Promise<void> {
   const cursor = (await db.meta.get('cursor'))?.value
   const query = cursor ? `?${new URLSearchParams({ since: cursor })}` : ''
-  type Pulled = Record<'sessions' | 'sets', Record<string, unknown>[]> & { cursor: string }
+  type Items = Record<string, unknown>[]
+  type Pulled = Record<'sessions' | 'sets' | 'metrics', Items> & { cursor: string }
   const data = await api<Pulled>('GET', `sync/${query}`, { userId })
-  await db.transaction('rw', db.sessions, db.sets, db.meta, async () => {
+  await db.transaction('rw', [...db.synced, db.meta], async () => {
     await merge(db.sessions, data.sessions.map(fromServer<Session>))
     await merge(db.sets, data.sets.map(fromServer<SetLog>))
+    await merge(db.metrics, data.metrics.map(fromServer<BodyMetric>))
     await db.meta.put({ key: 'cursor', value: data.cursor })
   })
 
@@ -91,8 +114,7 @@ async function merge<T extends Row>(table: Table<T, string>, rows: T[]) {
 
 /** Dá outra oportunidade aos recusados (por exemplo, depois de atualizar a app). */
 async function requeueRejected(db: GymDb) {
-  await db.sessions.where({ sync: 'rejected' }).modify({ sync: 'dirty' })
-  await db.sets.where({ sync: 'rejected' }).modify({ sync: 'dirty' })
+  for (const table of db.synced) await table.where({ sync: 'rejected' }).modify({ sync: 'dirty' })
 }
 
 /** expired = é preciso voltar a entrar; os dados locais ficam à espera. */
@@ -139,8 +161,9 @@ export function startSync(db: GymDb, userId: number, onStatus: (status: SyncStat
   window.addEventListener('online', full)
   document.addEventListener('visibilitychange', onVisible)
   const pending = liveQuery(async () => {
-    const sessions = await db.sessions.where({ sync: 'dirty' }).count()
-    return sessions + (await db.sets.where({ sync: 'dirty' }).count())
+    let count = 0
+    for (const table of db.synced) count += await table.where({ sync: 'dirty' }).count()
+    return count
   }).subscribe({
     next: (count) => {
       if (count) void run('push')

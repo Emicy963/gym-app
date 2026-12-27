@@ -33,6 +33,22 @@ export interface SetLog extends Synced {
   performed_at: string
 }
 
+export const MEASURES = [
+  'weight_kg',
+  'waist_cm',
+  'chest_cm',
+  'arm_cm',
+  'thigh_cm',
+  'shoulders_cm',
+] as const
+export type Measure = (typeof MEASURES)[number]
+export type Measures = Record<Measure, number | null>
+
+/** O que foi medido num dia; null no que não se mediu. */
+export interface BodyMetric extends Synced, Measures {
+  date: string
+}
+
 export interface Exercise {
   id: number
   name: string
@@ -76,6 +92,7 @@ export interface Program {
 export class GymDb extends Dexie {
   sessions!: Table<Session, string>
   sets!: Table<SetLog, string>
+  metrics!: Table<BodyMetric, string>
   exercises!: Table<Exercise, number>
   programs!: Table<Program, number>
   meta!: Table<{ key: string; value: string }, string>
@@ -96,14 +113,22 @@ export class GymDb extends Dexie {
         delete set.is_warmup
       }),
     )
+    // Sem cursor, volta a pedir tudo: a versão 2 deitava fora as medições que recebia.
+    this.version(3)
+      .stores({ metrics: 'id, sync, date' })
+      .upgrade((tx) => tx.table('meta').delete('cursor'))
+  }
+
+  /** As tabelas que se sincronizam. As sessões primeiro: o servidor recusa séries sem sessão. */
+  get synced() {
+    return [this.sessions, this.sets, this.metrics] as unknown as Table<Synced, string>[]
   }
 
   /** Quantos itens ainda não estão no servidor. */
   async countUnsynced(): Promise<number> {
-    const [sessions, sets] = await Promise.all([
-      this.sessions.where('sync').notEqual('synced').count(),
-      this.sets.where('sync').notEqual('synced').count(),
-    ])
-    return sessions + sets
+    const counts = await Promise.all(
+      this.synced.map((table) => table.where('sync').notEqual('synced').count()),
+    )
+    return counts.reduce((sum, count) => sum + count, 0)
   }
 }

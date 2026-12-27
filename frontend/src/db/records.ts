@@ -1,5 +1,5 @@
-/** Única via de escrita local de sessões e séries: marca sempre o que falta enviar. */
-import type { GymDb, Session, SetLog } from './db'
+/** Única via de escrita local de sessões, séries e medições: marca sempre o que falta enviar. */
+import type { BodyMetric, GymDb, Measures, Session, SetLog } from './db'
 
 type Managed = 'id' | 'client_updated_at' | 'deleted_at' | 'sync' | 'errors'
 export type NewSession = Omit<Session, Managed>
@@ -67,7 +67,26 @@ export async function deleteSession(db: GymDb, id: string) {
   })
 }
 
-const touch = (row: Session | SetLog) => ({
+/** Guarda o que foi medido num dia. Sem nenhum valor, apaga o registo. */
+export async function saveMetrics(db: GymDb, date: string, values: Measures) {
+  await db.transaction('rw', db.metrics, async () => {
+    const [first, ...repeated] = (await db.metrics.where({ date }).toArray()).filter(
+      (row) => !row.deleted_at,
+    )
+    const empty = Object.values(values).every((value) => value === null)
+    if (!first) {
+      if (!empty) await db.metrics.add({ ...values, date, ...fresh() })
+      return
+    }
+    // Dois dispositivos sem rede podem ter criado o mesmo dia: fica só um.
+    const extra = empty ? [first, ...repeated] : repeated
+    const deleted_at = new Date().toISOString()
+    for (const row of extra) await db.metrics.put({ ...row, ...touch(row), deleted_at })
+    if (!empty) await db.metrics.put({ ...first, ...values, ...touch(first) })
+  })
+}
+
+const touch = (row: Session | SetLog | BodyMetric) => ({
   client_updated_at: nextTimestamp(row.client_updated_at),
   sync: 'dirty' as const,
   errors: undefined,
