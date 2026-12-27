@@ -149,6 +149,9 @@ export function Today() {
           <p className="num text-4xl font-semibold">
             {doneThisWeek} <span className="text-xl text-muted">/ {program.days.length}</span>
           </p>
+          <Link to="/historico?ver=musculos" className={secondary}>
+            Volume por músculo
+          </Link>
         </section>
       )}
 
