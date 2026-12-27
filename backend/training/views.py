@@ -8,7 +8,7 @@ from accounts.models import User
 from core.ownership import OwnedViewSet
 
 from .models import Exercise, PlannedExercise, Program, TrainingDay, starts_active
-from .serializers import ExerciseSerializer, ProgramSerializer
+from .serializers import ExerciseSerializer, ProgramSerializer, TemplateSerializer
 
 
 class ExerciseViewSet(OwnedViewSet):
@@ -40,12 +40,12 @@ class ProgramViewSet(OwnedViewSet):
 
 class TemplateViewSet(ReadOnlyModelViewSet):
     queryset = Program.objects.filter(owner=None).prefetch_related("days__exercises")
-    serializer_class = ProgramSerializer
+    serializer_class = TemplateSerializer
 
     @action(detail=True, methods=["post"])
     def clone(self, request, pk=None):
         program = clone_program(self.get_object(), request.user)
-        return Response(self.get_serializer(program).data, status=status.HTTP_201_CREATED)
+        return Response(ProgramSerializer(program).data, status=status.HTTP_201_CREATED)
 
 
 @transaction.atomic

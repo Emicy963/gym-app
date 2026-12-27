@@ -8,11 +8,15 @@
 - Fase 1 aprovada. Feito: 1 monorepo; 2 auth, perfis e base de permissões; 3 catálogo, programas, templates e clone; 4 sessões e `sync/`; 5 login, base local (Dexie) e sincronização do cliente; 6 Hoje e registo do treino; 7 programas, editor, exercícios e perfil; 8 PWA, testes E2E e imagem Docker. App publicada.
 - Fase 2 aprovada e feita: progressão, estagnação, histórico por exercício e 1RM.
 - Fase 3 aprovada e feita: volume semanal por músculo, peso e medidas, e fotos de progresso.
+- Fase 4 aprovada e feita: fases, calorias e proteína com revisão a cada 2 semanas, e templates por experiência, dias e foco.
+- Falta a fase 5 (design) para fechar a primeira versão.
 - Volume em `frontend/src/lib/volume.ts`: semana de segunda a domingo, comparada com o que o programa ativo pede. Mostra-se em `/historico?ver=musculos`.
 - Medições (`BodyMetric`, app `body`) seguem no `sync/` e gravam-se com `saveMetrics` (`db/records.ts`). O cálculo da média de 7 dias está em `frontend/src/lib/body.ts` e exige 3 pesagens.
 - Os membros medem-se de cada lado (`arm_right_cm`, `arm_left_cm`, ...). Uma medida nova entra em `BodyMetric` (servidor), em `MEASURES` (`db/db.ts`) e em `MEASURE_NAMES` (`labels.ts`).
 - `manage.py demo` cria de novo uma conta com 12 semanas de dados fictícios, só em desenvolvimento. O email e a palavra-passe estão em `backend/training/management/commands/demo.py`.
-- Uma tabela nova no `sync/` tem de entrar em `GymDb.synced`, numa versão nova do Dexie que apague o `cursor`: a versão anterior deitava fora o que não conhecia.
+- Calorias em `frontend/src/lib/nutrition.ts`, no cliente, para rever sem rede. `nutritionStatus` (`db/queries.ts`) diz a fase, a meta em vigor e se há revisão. `Phase` e `NutritionTarget` (app `nutrition`) seguem no `sync/`. Uma meta nunca se altera: cada decisão, mesmo recusada, é uma linha nova.
+- Templates em `backend/training/management/commands/seed.py`, com `level` e `focus`. Um template já criado não se altera pelo `seed`: muda-se no admin.
+- Uma tabela nova no `sync/` tem de entrar em `SYNCED` e no `post` (`backend/training/sync.py`) e em `GymDb.synced`, numa versão nova do Dexie que apague o `cursor`: a versão anterior deitava fora o que não conhecia.
 - Fotos (`ProgressPhoto`) só com rede. O telemóvel redu-las e tira-lhes os metadados (`lib/photo.ts`). Ficam na base de dados, por decisão do fundador; antes de abrir a app a muitos utilizadores, passar para armazenamento de ficheiros.
 - Motor de progressão em `frontend/src/lib/progression.ts`, no cliente, para sugerir sem rede. Um método novo é uma função em `METHODS`, o seu nome em `PROGRESSION_STRATEGIES` (servidor) e em `STRATEGIES` (`labels.ts`), e os seus parâmetros em `ProgressionParamsSerializer`. Só se comparam sessões de dias com a mesma faixa de reps (`sameRange`, em `db/queries.ts`).
 - Histórico em `/historico`, a partir de Hoje: por treino, por músculo primário e por exercício (`trainingHistory` em `db/queries.ts`, `groupHistory` em `lib/history.ts`). Só conta treinos terminados e séries de trabalho.
@@ -41,6 +45,14 @@
 **Desvios aprovados no plano da fase 3** (prevalecem sobre a secção 5):
 - As fotos são um modelo à parte, por data e posição (frente, lado, costas), com autorização própria (`User.photo_consent_at`).
 - `BodyMetric` tem braço, antebraço, coxa e panturrilha, direitos e esquerdos (pedido do fundador).
+
+**Desvios aprovados no plano da fase 4** (prevalecem sobre as secções 5 e 6):
+- Primeira revisão 3 semanas depois do início da fase; as outras, 2 semanas depois da última decisão.
+- Antes de propor, a app pergunta se as calorias foram cumpridas. Se não, a meta fica igual.
+- Partida: construção +10%, definição −20%, manutenção 0%. Alvo da manutenção: ±0,25% do peso por semana.
+- Proteína: 2,2 g/kg na definição e 1,8 g/kg nas outras. Gordura: 25% das calorias. Uma revisão só mexe nos hidratos.
+- A app nunca propõe menos do que o gasto em repouso, e não calcula metas para menores de 18 anos.
+- O ritmo alvo guarda-se em % do peso.
 
 ### Comandos
 
@@ -82,7 +94,8 @@ O primeiro utilizador é o próprio fundador, em preparação para a sua primeir
 | 1 | Auth + perfis + roles; catálogo de exercícios; programas e templates (clonar, editar); registo de séries no ginásio com funcionamento **offline** (PWA) |
 | 2 | Estratégias de progressão (3 métodos) + sugestão do dia + alerta de estagnação + histórico por exercício + 1RM estimado |
 | 3 | Métricas corporais (peso, medidas, fotos) + média móvel de 7 dias + gráficos |
-| 4 | Fases (construção / definição / manutenção) + calorias e proteína adaptativas |
+| 4 | Fases (construção / definição / manutenção) + calorias e proteína adaptativas + templates por experiência, dias e foco |
+| 5 | Aprimoramento do design de toda a app, a partir de apps de referência escolhidas pelo fundador |
 
 ### Fora do MVP (não implementar, mas não bloquear no modelo de dados)
 

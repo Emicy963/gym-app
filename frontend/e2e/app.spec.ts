@@ -312,3 +312,75 @@ test('registar peso e medidas sem rede, e guardar uma foto sem a localização',
   await expect(image).toHaveCount(0)
   expect((await page.request.get(url)).status()).toBe(404)
 })
+
+test('começar uma fase e aceitar uma revisão sem rede', async ({ page, context }) => {
+  await register(page, 'fase@example.com')
+  await page.getByRole('link', { name: 'Perfil' }).click()
+  await page.getByLabel('Sexo').selectOption('male')
+  await page.getByLabel('Data de nascimento').fill('2001-01-01')
+  await page.getByLabel('Altura (cm)').fill('180')
+  await page.getByLabel('Nível de atividade').selectOption('moderate')
+  await page.getByRole('button', { name: 'Guardar perfil' }).click()
+  await expect(page.getByText('Perfil guardado.')).toBeVisible()
+
+  await page.getByRole('link', { name: 'Corpo' }).click()
+  await page.getByRole('link', { name: 'Escolher fase' }).click()
+  await expect(page.getByText('Preciso de 3 pesagens nos últimos 7 dias. Tens 0.')).toBeVisible()
+  await page.getByRole('link', { name: 'Registar o peso' }).click()
+
+  const date = page.getByLabel('Data')
+  const today = await date.inputValue()
+  const back = (days: number) => {
+    const day = new Date(`${today}T12:00:00Z`)
+    day.setUTCDate(day.getUTCDate() - days)
+    return day.toISOString().slice(0, 10)
+  }
+  // O peso não mexeu entre as duas semanas comparadas.
+  for (const days of [16, 15, 14, 2, 1, 0]) {
+    await date.fill(back(days))
+    await page.getByLabel('Peso (kg)').fill('84')
+    await page.getByRole('button', { name: 'Guardar' }).click()
+    await expect(page.getByRole('button', { name: 'Guardar alterações' })).toBeVisible()
+  }
+
+  await page.getByRole('link', { name: 'Escolher fase' }).click()
+  await page.getByLabel('Fase', { exact: true }).selectOption('bulk')
+  await page.getByLabel('Início').fill(back(21))
+  await page.getByLabel(/^Calorias que te mantêm/).fill('2850')
+  await page.getByRole('button', { name: 'Calcular e começar' }).click()
+  await expect(page.getByRole('region', { name: 'Metas diárias' })).toContainText('3150 kcal')
+
+  await context.setOffline(true)
+  await page.getByRole('button', { name: 'Sim' }).click()
+  await page.getByRole('button', { name: 'Mudar para 3300 kcal' }).click()
+  await expect(page.getByRole('region', { name: 'Metas diárias' })).toContainText('3300 kcal')
+  await expect(page.getByRole('region', { name: 'Histórico' })).toContainText(
+    'O peso subiu menos do que o alvo',
+  )
+  await page.getByRole('link', { name: '‹ Corpo' }).click()
+  await page.getByRole('link', { name: 'Hoje' }).click()
+  await expect(page.getByRole('region', { name: 'Metas de hoje' })).toContainText('3300 kcal')
+
+  await context.setOffline(false)
+  await page.getByRole('button', { name: 'Sincronizar agora' }).click()
+  await expect(page.getByText('Sincronizado')).toBeVisible()
+  await expect(page.getByText(/Por enviar|Recusado/)).toBeHidden()
+})
+
+test('encontrar um template pela experiência, pelos dias e pelo foco', async ({ page }) => {
+  await register(page, 'iniciante@example.com')
+  await page.getByRole('link', { name: 'Programas' }).click()
+  const templates = page.getByRole('region', { name: /^Template / })
+  await expect(templates).toHaveCount(11)
+  await page.getByLabel('Experiência').selectOption('Iniciante')
+  await page.getByLabel('Foco').selectOption('Glúteos e pernas')
+  await expect(templates).toHaveCount(1)
+  await page.getByLabel('Dias por semana').selectOption('Até 2')
+  await expect(templates).toHaveCount(0)
+  await expect(page.getByText(/^Nenhum junta estas escolhas/)).toBeVisible()
+  await page.getByLabel('Dias por semana').selectOption('Até 4')
+  await page.getByRole('button', { name: 'Usar este template' }).click()
+  await expect(page.getByRole('region', { name: 'Glúteos e pernas · 3 dias', exact: true })).toContainText(
+    'Ativo',
+  )
+})

@@ -1,3 +1,5 @@
+from collections import Counter
+
 import pytest
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
@@ -198,6 +200,40 @@ def test_seed_is_complete_and_repeatable(db):
     assert before == [m.objects.count() for m in (Exercise, Program, PlannedExercise)]
     assert Exercise.objects.get(name="Hip thrust").is_archived
     assert Exercise.objects.count() >= 60
-    assert Program.objects.filter(owner=None).count() == 3
+    templates = Program.objects.filter(owner=None)
+    assert templates.count() == 11
+    assert not templates.filter(level="").exists() and not templates.filter(focus="").exists()
     for item in PlannedExercise.objects.all():
         item.full_clean()
+
+
+def test_seed_classifies_old_templates_without_touching_the_rest(db):
+    old = Program.objects.create(name="Alto volume · 5 dias", description="Mudada no admin")
+    call_command("seed")
+    old.refresh_from_db()
+    assert (old.level, old.focus, old.description) == ("advanced", "balanced", "Mudada no admin")
+
+
+def test_every_template_trains_the_whole_body(db):
+    call_command("seed")
+    for template in Program.objects.filter(owner=None):
+        weekly = Counter()
+        for day in template.days.prefetch_related("exercises__exercise"):
+            names = [planned.exercise.name for planned in day.exercises.all()]
+            assert len(names) == len(set(names)), f"{day}: exercício repetido"
+            for planned in day.exercises.all():
+                weekly[planned.exercise.primary_muscle] += planned.sets
+        for muscle in ("chest", "back", "quads", "hamstrings"):
+            assert 4 <= weekly[muscle] <= 20, (template.name, muscle)
+        for muscle in ("glutes", "side_delts"):
+            assert weekly[muscle] >= 2, (template.name, muscle)
+        # O nome diz quantos dias são.
+        assert f"{template.days.count()} dias" in template.name
+
+
+def test_templates_say_who_they_are_for_and_clones_do_not(client):
+    template = Program.objects.create(name="Modelo", level="beginner", focus="glutes")
+    listed = client.get(reverse("template-list")).json()[0]
+    assert (listed["level"], listed["focus"]) == ("beginner", "glutes")
+    clone = client.post(reverse("template-clone", args=[template.pk])).json()
+    assert "level" not in clone

@@ -131,3 +131,8 @@ class ProgramSerializer(serializers.ModelSerializer):
                 PlannedExercise(training_day=day, order=i, **planned)
                 for i, planned in enumerate(exercises)
             )
+
+
+class TemplateSerializer(ProgramSerializer):
+    class Meta(ProgramSerializer.Meta):
+        fields = [*ProgramSerializer.Meta.fields, "level", "focus"]

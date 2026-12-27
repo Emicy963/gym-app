@@ -90,6 +90,16 @@ class Exercise(models.Model):
 class Program(models.Model):
     """Sem dono, é um template público: só se lê e clona em `templates/`."""
 
+    class Level(models.TextChoices):
+        BEGINNER = "beginner", "Iniciante"
+        INTERMEDIATE = "intermediate", "Intermédio"
+        ADVANCED = "advanced", "Avançado"
+
+    class Focus(models.TextChoices):
+        BALANCED = "balanced", "Corpo equilibrado"
+        GLUTES = "glutes", "Glúteos e pernas"
+        V_TAPER = "v_taper", "Shape em V"
+
     OWNER_PATH = "owner"
 
     owner = models.ForeignKey(
@@ -103,6 +113,9 @@ class Program(models.Model):
     name = models.CharField("nome", max_length=100)
     description = models.TextField("descrição", max_length=1000, blank=True)
     is_active = models.BooleanField("ativo", default=False)
+    # Só nos templates, para cada atleta encontrar o que lhe serve.
+    level = models.CharField("experiência", max_length=12, choices=Level, blank=True)
+    focus = models.CharField("foco", max_length=10, choices=Focus, blank=True)
 
     objects = OwnedQuerySet.as_manager()
 

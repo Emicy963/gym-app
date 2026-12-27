@@ -1,18 +1,22 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useState } from 'react'
 import { Link } from 'react-router'
 
 import { ErrorMessage } from '../components/ErrorMessage'
+import { SelectField } from '../components/SelectField'
 import { activateProgram, cloneTemplate } from '../db/catalog'
 import type { Program } from '../db/db'
 import { useApp } from '../lib/context'
-import { WEEKDAYS } from '../lib/labels'
+import { FOCUSES, LEVELS, WEEKDAYS } from '../lib/labels'
 import { useAction, useRemote } from '../lib/remote'
 import { card, page, primary, secondary, title } from '../lib/styles'
+
+type Template = Program & { level: string; focus: string }
 
 export function Programs() {
   const { db } = useApp()
   const { run, busy, error } = useAction()
-  const templates = useRemote<Program[]>('templates/')
+  const templates = useRemote<Template[]>('templates/')
   const data = useLiveQuery(async () => {
     const [programs, exercises] = await Promise.all([db.programs.toArray(), db.exercises.toArray()])
     return { programs, names: new Map(exercises.map((e) => [e.id, e.name])) }
@@ -60,26 +64,100 @@ export function Programs() {
 
       <h2 className="num mt-3 text-2xl font-bold uppercase">Templates</h2>
       <ErrorMessage error={templates.error} onRetry={templates.retry} />
-      {templates.data?.map((template) => (
+      {templates.data && (
+        <Templates
+          templates={templates.data}
+          names={names}
+          busy={busy}
+          onUse={async (id) => {
+            await run(() => cloneTemplate(db, id))
+            // O programa novo, ou o erro, aparece no topo.
+            window.scrollTo(0, 0)
+          }}
+        />
+      )}
+    </main>
+  )
+}
+
+type TemplatesProps = {
+  templates: Template[]
+  names: Map<number, string>
+  busy: boolean
+  onUse: (id: number) => void
+}
+
+const ANY: [string, string] = ['', 'Tanto faz']
+
+/** Quem ainda não tem divisão de treino encontra a sua pela experiência, pelos dias e pelo foco. */
+function Templates({ templates, names, busy, onUse }: TemplatesProps) {
+  const [level, setLevel] = useState('')
+  const [days, setDays] = useState('')
+  const [focus, setFocus] = useState('')
+  const order = Object.keys(LEVELS)
+  const counts = [...new Set(templates.map((each) => each.days.length))].toSorted((a, b) => a - b)
+  const found = templates
+    .filter(
+      (each) =>
+        (!level || each.level === level) &&
+        (!focus || each.focus === focus) &&
+        (!days || each.days.length <= Number(days)),
+    )
+    // Com um limite de dias, primeiro o que mais o aproveita.
+    .toSorted(
+      (a, b) =>
+        order.indexOf(a.level) - order.indexOf(b.level) ||
+        (days ? b.days.length - a.days.length : a.days.length - b.days.length),
+    )
+
+  return (
+    <>
+      <section aria-label="Encontrar um template" className={card}>
+        <div className="grid grid-cols-2 gap-3">
+          <SelectField
+            label="Experiência"
+            value={level}
+            onChange={(event) => setLevel(event.target.value)}
+            options={[ANY, ...Object.entries(LEVELS)]}
+          />
+          <SelectField
+            label="Dias por semana"
+            value={days}
+            onChange={(event) => setDays(event.target.value)}
+            options={[ANY, ...counts.map((n): [string, string] => [String(n), `Até ${n}`])]}
+          />
+        </div>
+        <SelectField
+          label="Foco"
+          value={focus}
+          onChange={(event) => setFocus(event.target.value)}
+          options={[ANY, ...Object.entries(FOCUSES)]}
+        />
+        <p className="text-sm text-muted">
+          {found.length
+            ? 'Treinas há menos de 6 meses? Escolhe Iniciante. Podes mudar tudo depois de o usares.'
+            : 'Nenhum junta estas escolhas. Experimenta outro foco ou mais dias.'}
+        </p>
+      </section>
+      {found.map((template) => (
         <section key={template.id} aria-label={`Template ${template.name}`} className={card}>
           <h3 className="text-lg font-semibold">{template.name}</h3>
+          <p className="text-sm text-muted">
+            {[LEVELS[template.level], FOCUSES[template.focus]].filter(Boolean).join(' · ')}
+          </p>
           <p className="text-sm text-soft">{template.description}</p>
           <Days program={template} names={names} />
           <button
             type="button"
             disabled={busy}
-            onClick={async () => {
-              await run(() => cloneTemplate(db, template.id))
-              // O programa novo, ou o erro, aparece no topo.
-              window.scrollTo(0, 0)
-            }}
+            onClick={() => onUse(template.id)}
             className={secondary}
           >
             Usar este template
           </button>
         </section>
       ))}
-    </main>
+    </>
   )
 }
 
