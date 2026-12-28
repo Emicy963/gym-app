@@ -428,7 +428,7 @@ test('encontrar um template pela experiência, pelos dias e pelo foco', async ({
   await page.getByRole('link', { name: 'Plano', exact: true }).click()
   const templates = page.getByRole('region', { name: /^Template / })
   // A lista mostra 10 de cada vez.
-  await page.getByRole('button', { name: 'Ver 67 planos' }).click()
+  await page.getByRole('button', { name: 'Ver 66 planos' }).click()
   await expect(templates).toHaveCount(10)
   await page.getByRole('button', { name: 'Mostrar mais' }).click()
   await expect(templates).toHaveCount(20)
