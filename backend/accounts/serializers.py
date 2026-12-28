@@ -36,6 +36,20 @@ class RegisterSerializer(LoginSerializer):
         return attrs
 
 
+class PasswordSerializer(serializers.Serializer):
+    current = serializers.CharField(trim_whitespace=False)
+    new = serializers.CharField(trim_whitespace=False)
+
+    def validate_current(self, value):
+        if not self.context["request"].user.check_password(value):
+            raise serializers.ValidationError("Palavra-passe incorreta.")
+        return value
+
+    def validate_new(self, value):
+        password_validation.validate_password(value, self.context["request"].user)
+        return value
+
+
 class MeSerializer(serializers.ModelSerializer):
     id = serializers.IntegerField(source="user.id", read_only=True)
     email = serializers.EmailField(source="user.email", read_only=True)

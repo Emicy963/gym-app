@@ -101,7 +101,7 @@ class ProgramSerializer(serializers.ModelSerializer):
         ids = [day["id"] for day in days if "id" in day]
         existing = set(self.instance.days.values_list("id", flat=True)) if self.instance else set()
         if len(ids) != len(set(ids)) or not set(ids) <= existing:
-            raise serializers.ValidationError("Há dias que não pertencem a este programa.")
+            raise serializers.ValidationError("Há dias que não pertencem a este plano.")
         return days
 
     @transaction.atomic

@@ -36,6 +36,7 @@ export function Profile() {
       {me.data ? <Details me={me.data} /> : <ErrorMessage error={me.error} onRetry={me.retry} />}
       <Appearance />
       <Export />
+      <ChangePassword />
       <button type="button" onClick={async () => setMessage(await leave())} className={secondary}>
         Sair
       </button>
@@ -182,7 +183,7 @@ function Export() {
   return (
     <section aria-label="Os meus dados" className={card}>
       <p className="text-[15px] text-soft">
-        Descarrega uma cópia da conta, dos programas, dos exercícios, de todos os treinos, das
+        Descarrega uma cópia da conta, dos planos, dos exercícios, de todos os treinos, das
         medidas, das fases e das metas. As fotos vão num ficheiro à parte.
       </p>
       <button type="button" disabled={busy} onClick={download} className={secondary}>
@@ -193,6 +194,61 @@ function Export() {
       </a>
       <ErrorMessage error={error} />
     </section>
+  )
+}
+
+function ChangePassword() {
+  const { run, busy, error } = useAction()
+  const [open, setOpen] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const errors = error instanceof ApiError && error.status === 400 ? error.fields : {}
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const body = Object.fromEntries(new FormData(event.currentTarget))
+    if (!(await run(() => api('POST', 'me/password/', { body })))) return
+    setOpen(false)
+    setSaved(true)
+  }
+
+  if (!open) {
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)} className={secondary}>
+          Mudar a palavra-passe
+        </button>
+        {saved && <p role="status">Palavra-passe mudada. Os outros aparelhos têm de voltar a entrar.</p>}
+      </>
+    )
+  }
+  return (
+    <form onSubmit={submit} aria-label="Mudar a palavra-passe" className={card}>
+      <h2 className="text-[22px] leading-tight font-bold">Mudar a palavra-passe</h2>
+      <Field
+        label="Palavra-passe atual"
+        name="current"
+        type="password"
+        autoComplete="current-password"
+        required
+        errors={errors.current}
+      />
+      <Field
+        label="Palavra-passe nova"
+        name="new"
+        type="password"
+        autoComplete="new-password"
+        minLength={8}
+        required
+        errors={errors.new}
+      />
+      {!Object.keys(errors).length && <ErrorMessage error={error} />}
+      <button type="submit" disabled={busy} className={primary}>
+        Guardar palavra-passe
+      </button>
+      <button type="button" onClick={() => setOpen(false)} className={quiet}>
+        Cancelar
+      </button>
+    </form>
   )
 }
 
@@ -220,7 +276,7 @@ function DeleteAccount() {
     <form onSubmit={submit} className={card}>
       <h2 className="text-[22px] leading-tight font-bold">Eliminar conta</h2>
       <p className="text-[15px] text-soft">
-        Apaga a conta e todos os treinos, programas, exercícios, medidas, fases e fotos, no
+        Apaga a conta e todos os treinos, planos, exercícios, medidas, fases e fotos, no
         servidor e neste telemóvel.
       </p>
       <Field

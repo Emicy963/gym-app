@@ -1,4 +1,6 @@
-from django.contrib.auth import authenticate, login, logout
+from django.contrib import admin
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
+from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -6,6 +8,7 @@ from rest_framework import status
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
 from body.models import ProgressPhoto
@@ -16,7 +19,7 @@ from training.sync import owned_rows
 
 from .authentication import AnonymousCsrfAuthentication
 from .models import CONSENT_VERSION, User
-from .serializers import LoginSerializer, MeSerializer, RegisterSerializer
+from .serializers import LoginSerializer, MeSerializer, PasswordSerializer, RegisterSerializer
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
@@ -63,6 +66,33 @@ class LoginView(APIView):
             raise ValidationError({"detail": "Email ou palavra-passe incorretos."})
         login(request, user)
         return Response(MeSerializer(user.profile).data)
+
+
+class AdminLoginThrottle(SimpleRateThrottle):
+    scope = "auth"
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": "admin", "ident": self.get_ident(request)}
+
+
+def admin_login(request):
+    """O login do admin não passa pelo DRF, por isso não tinha limite de tentativas."""
+    if request.method == "POST" and not AdminLoginThrottle().allow_request(request, None):
+        return HttpResponse("Demasiadas tentativas. Espera um minuto.", status=429)
+    return admin.site.login(request)
+
+
+class PasswordView(APIView):
+    throttle_scope = "auth"
+
+    def post(self, request):
+        serializer = PasswordSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        request.user.set_password(serializer.validated_data["new"])
+        request.user.save(update_fields=["password"])
+        # Esta sessão continua; as dos outros aparelhos deixam de valer.
+        update_session_auth_hash(request, request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class LogoutView(APIView):

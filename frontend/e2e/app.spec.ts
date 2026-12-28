@@ -52,6 +52,10 @@ test('treinar sem rede, fechar a app e sincronizar depois', async ({ page, conte
   page.on('dialog', (dialog) => dialog.accept())
   // Sem partilha nativa, a imagem é descarregada e pode ser verificada.
   await page.addInitScript(() => Object.assign(Navigator.prototype, { canShare: undefined }))
+  const blocked: string[] = []
+  page.on('console', (message) => {
+    if (message.text().includes('Content Security Policy')) blocked.push(message.text())
+  })
   await register(page, 'offline@example.com')
   await useTemplate(page, 'Alto volume · 5 dias')
   await page.evaluate(() => navigator.serviceWorker.ready)
@@ -99,6 +103,7 @@ test('treinar sem rede, fechar a app e sincronizar depois', async ({ page, conte
   await setOf(second, 'Série 2, 47,5 kg, 9 reps').click()
   await expect(second.getByLabel('Série 2, repetições')).toHaveValue('9')
   await other.close()
+  expect(blocked).toEqual([])
 })
 
 test('trocar de programa ativo e apagar o antigo', async ({ page }) => {
@@ -464,4 +469,29 @@ test('o modo escuro fica guardado e aplica-se antes de a app abrir', async ({ pa
   await expect.poll(theme).toBe('dark')
   await page.emulateMedia({ colorScheme: 'light' })
   await expect.poll(theme).toBe('light')
+})
+
+test('mudar a palavra-passe obriga os outros aparelhos a entrar de novo', async ({ page, browser }) => {
+  const email = 'palavra-passe@example.com'
+  await register(page, email)
+  const other = await browser.newPage()
+  await other.goto('/')
+  await other.getByLabel('Email').fill(email)
+  await other.getByLabel('Palavra-passe').fill(PASSWORD)
+  await other.getByRole('button', { name: 'Entrar' }).click()
+  await expect(other.getByText('Sincronizado')).toBeVisible()
+
+  await page.getByRole('link', { name: 'Perfil' }).click()
+  await page.getByRole('button', { name: 'Mudar a palavra-passe' }).click()
+  await page.getByLabel('Palavra-passe atual').fill('errada')
+  await page.getByLabel('Palavra-passe nova').fill('outra-palavra-longa-7')
+  await page.getByRole('button', { name: 'Guardar palavra-passe' }).click()
+  await expect(page.getByText('Palavra-passe incorreta.')).toBeVisible()
+  await page.getByLabel('Palavra-passe atual').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Guardar palavra-passe' }).click()
+  await expect(page.getByText('Palavra-passe mudada.')).toBeVisible()
+
+  await other.getByRole('button', { name: 'Sincronizar agora' }).click()
+  await expect(other.getByText('A sessão expirou.')).toBeVisible()
+  await other.close()
 })

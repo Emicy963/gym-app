@@ -147,6 +147,38 @@ def test_delete_account_requires_password(ana, rui, client_for):
     assert client.get(reverse("me")).status_code == 401
 
 
+def test_change_password_ends_other_sessions(ana, client_for):
+    here, elsewhere = client_for(ana), client_for(ana)
+    new = "outra-palavra-longa"
+    for body, field in (
+        ({"current": "x", "new": new}, "current"),
+        ({"current": PASSWORD, "new": "12345678"}, "new"),
+        ({"current": PASSWORD}, "new"),
+    ):
+        refused = post(here, "password", body)
+        assert refused.status_code == 400
+        assert field in refused.json()
+    assert elsewhere.get(reverse("me")).status_code == 200
+
+    assert post(here, "password", {"current": PASSWORD, "new": new}).status_code == 204
+    assert here.get(reverse("me")).status_code == 200
+    assert elsewhere.get(reverse("me")).status_code == 401
+    assert post(APIClient(), "login", {"email": ana.email, "password": new}).status_code == 200
+
+
+def test_admin_login_is_throttled(client, db):
+    data = {"username": "chefe@example.com", "password": "x"}
+    codes = [client.post(reverse("admin:login"), data).status_code for _ in range(11)]
+    assert codes == [200] * 10 + [429]
+
+
+def test_request_for_another_account_is_refused(ana, rui, client_for):
+    client = client_for(ana)
+    for name in ("exercise-list", "sync", "me"):
+        assert client.get(reverse(name), headers={"X-User-Id": str(rui.pk)}).status_code == 401
+        assert client.get(reverse(name), headers={"X-User-Id": str(ana.pk)}).status_code == 200
+
+
 def test_database_refuses_uppercase_email(ana):
     with pytest.raises(IntegrityError):
         User.objects.filter(pk=ana.pk).update(email="ANA@example.com")

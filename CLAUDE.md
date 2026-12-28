@@ -11,7 +11,7 @@
 - Fase 4 aprovada e feita: fases, calorias e proteína com revisão a cada 2 semanas, e templates por experiência, dias e foco.
 - Fase 5 aprovada (design, versão C) e feita. Regras em `identidade-visual/README.md`; cores e movimento em `frontend/src/index.css`, botões e títulos em `frontend/src/lib/styles.ts`.
 - A cor de um dia é a sua posição no programa (`toneOf`, em `lib/days.ts`). Um ecrã pede-a com `useTone` (`lib/theme.ts`), que escreve `data-tone` no `<html>`. No claro a cor é o fundo; no escuro é a tinta. Os ecrãs usam só os nomes (`field`, `act`, `mark`...), nunca o valor da cor.
-- Claro ou escuro segue o telemóvel, ou fica fixo no Perfil (`localStorage`, por aparelho). O script de `index.html` repete essa escolha antes do primeiro desenho: mudar os dois.
+- Claro ou escuro segue o telemóvel, ou fica fixo no Perfil (`localStorage`, por aparelho). `frontend/public/theme.js` repete essa escolha antes do primeiro desenho: mudar os dois.
 - O registo mostra uma série de cada vez (`components/SetPanel.tsx`), já preenchida (`defaultReps`, em `lib/workout.ts`), e o descanso ocupa o ecrã (`components/Rest.tsx`). Terminar leva a `/treino/:id/feito`.
 - A imagem para partilhar desenha-se no telemóvel (`lib/share.ts`), para sair sem rede.
 - Menu: Hoje, Plano, Progresso, Corpo. O Perfil abre-se em Hoje; os exercícios, em Plano; o histórico, em Progresso.
@@ -32,6 +32,7 @@
 - Exceção: programas, exercícios e perfil só se alteram com rede. Gravam-se na API e depois no Dexie (`frontend/src/db/catalog.ts`). O editor lê o programa da API e devolve os `id` dos dias, que os ligam aos treinos já feitos.
 - PWA: o service worker só guarda a app (`vite.config.ts`), nunca respostas da API. Uma versão nova entra na abertura seguinte, sem recarregar a meio de um treino.
 - Produção: Vercel (frontend, `frontend/vercel.json`), Render (backend, `Dockerfile` + `render.yaml`) e Neon (PostgreSQL). O Vercel reencaminha `/api/` para o Render, para o browser ver um só domínio, como a sessão + CSRF exige. Se um dos endereços mudar, mudar os dois ficheiros. O contentor serve também a app compilada, que funciona sozinha no endereço do Render.
+- Segurança: `backend/config/middleware.py` limita o tamanho dos pedidos à API, marca as respostas como `private, no-store` e aplica a CSP, que se repete em `frontend/vercel.json` (um teste compara as duas). A CSP não aceita scripts dentro do HTML nem nada vindo de outro domínio.
 - O registo só aceita os emails em `DJANGO_REGISTRATION_EMAILS` (variável no Render). `DJANGO_NUM_PROXIES` tem de bater certo com o alojamento.
 - `DELETE` de um exercício arquiva-o sempre: outro dispositivo pode ter séries dele por enviar.
 

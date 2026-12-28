@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -7,6 +8,8 @@ from django.conf import settings
 from django.db import connection
 from django.urls import reverse
 from rest_framework.test import APIClient
+
+from config.middleware import CONTENT_SECURITY_POLICY
 
 
 @pytest.mark.django_db
@@ -52,3 +55,21 @@ def test_login_through_the_frontend_proxy(db, settings, origin, status):
         headers={"origin": origin, "x-csrftoken": token},
     )
     assert response.status_code == status, response.content
+
+
+def test_huge_requests_are_refused_before_being_read(db):
+    body = "x" * (settings.DATA_UPLOAD_MAX_MEMORY_SIZE + 1)
+    response = APIClient().post(reverse("login"), {"email": body}, format="json")
+    assert response.status_code == 413
+
+
+def test_personal_answers_are_never_stored(ana, client_for):
+    for name in ("me", "sync", "export"):
+        assert client_for(ana).get(reverse(name))["Cache-Control"] == "private, no-store"
+
+
+def test_vercel_and_django_send_the_same_policy(client, db):
+    config = json.loads((settings.BASE_DIR.parent / "frontend" / "vercel.json").read_text())
+    headers = {h["key"]: h["value"] for h in config["headers"][0]["headers"]}
+    assert headers["Content-Security-Policy"] == CONTENT_SECURITY_POLICY
+    assert client.get(reverse("admin:login"))["Content-Security-Policy"] == CONTENT_SECURITY_POLICY

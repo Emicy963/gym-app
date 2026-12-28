@@ -20,4 +20,4 @@ USER app
 ENV DJANGO_SETTINGS_MODULE=config.settings PORT=8000
 EXPOSE 8000
 # Um só worker: os contadores do limite de tentativas vivem em memória (ver settings.py).
-CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py seed && exec gunicorn config.wsgi --bind 0.0.0.0:$PORT --workers 1 --threads 8 --access-logfile -"]
+CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py seed && python manage.py clearsessions && exec gunicorn config.wsgi --bind 0.0.0.0:$PORT --workers 1 --threads 8 --access-logfile -"]
