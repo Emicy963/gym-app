@@ -9,8 +9,13 @@
 - Fase 2 aprovada e feita: progressão, estagnação, histórico por exercício e 1RM.
 - Fase 3 aprovada e feita: volume semanal por músculo, peso e medidas, e fotos de progresso.
 - Fase 4 aprovada e feita: fases, calorias e proteína com revisão a cada 2 semanas, e templates por experiência, dias e foco.
-- Falta a fase 5 (design) para fechar a primeira versão.
-- Volume em `frontend/src/lib/volume.ts`: semana de segunda a domingo, comparada com o que o programa ativo pede. Mostra-se em `/historico?ver=musculos`.
+- Fase 5 aprovada (design, versão C) e feita. Regras em `identidade-visual/README.md`; cores e movimento em `frontend/src/index.css`, botões e títulos em `frontend/src/lib/styles.ts`.
+- A cor de um dia é a sua posição no programa (`toneOf`, em `lib/days.ts`). Um ecrã pede-a com `useTone` (`lib/theme.ts`), que escreve `data-tone` no `<html>`. No claro a cor é o fundo; no escuro é a tinta. Os ecrãs usam só os nomes (`field`, `act`, `mark`...), nunca o valor da cor.
+- Claro ou escuro segue o telemóvel, ou fica fixo no Perfil (`localStorage`, por aparelho). O script de `index.html` repete essa escolha antes do primeiro desenho: mudar os dois.
+- O registo mostra uma série de cada vez (`components/SetPanel.tsx`), já preenchida (`defaultReps`, em `lib/workout.ts`), e o descanso ocupa o ecrã (`components/Rest.tsx`). Terminar leva a `/treino/:id/feito`.
+- A imagem para partilhar desenha-se no telemóvel (`lib/share.ts`), para sair sem rede.
+- Menu: Hoje, Plano, Progresso, Corpo. O Perfil abre-se em Hoje; os exercícios, em Plano; o histórico, em Progresso.
+- Volume em `frontend/src/lib/volume.ts`: semana de segunda a domingo, comparada com o que o programa ativo pede. Mostra-se em `/historico` e em `/historico?ver=musculos`.
 - Medições (`BodyMetric`, app `body`) seguem no `sync/` e gravam-se com `saveMetrics` (`db/records.ts`). O cálculo da média de 7 dias está em `frontend/src/lib/body.ts` e exige 3 pesagens.
 - Os membros medem-se de cada lado (`arm_right_cm`, `arm_left_cm`, ...). Uma medida nova entra em `BodyMetric` (servidor), em `MEASURES` (`db/db.ts`) e em `MEASURE_NAMES` (`labels.ts`).
 - `manage.py demo` cria de novo uma conta com 12 semanas de dados fictícios, só em desenvolvimento. O email e a palavra-passe estão em `backend/training/management/commands/demo.py`.
@@ -20,7 +25,7 @@
 - Uma tabela nova no `sync/` tem de entrar em `SYNCED` e no `post` (`backend/training/sync.py`) e em `GymDb.synced`, numa versão nova do Dexie que apague o `cursor`: a versão anterior deitava fora o que não conhecia.
 - Fotos (`ProgressPhoto`) só com rede. O telemóvel redu-las e tira-lhes os metadados (`lib/photo.ts`). Ficam na base de dados, por decisão do fundador; antes de abrir a app a muitos utilizadores, passar para armazenamento de ficheiros.
 - Motor de progressão em `frontend/src/lib/progression.ts`, no cliente, para sugerir sem rede. Um método novo é uma função em `METHODS`, o seu nome em `PROGRESSION_STRATEGIES` (servidor) e em `STRATEGIES` (`labels.ts`), e os seus parâmetros em `ProgressionParamsSerializer`. Só se comparam sessões de dias com a mesma faixa de reps (`sameRange`, em `db/queries.ts`).
-- Histórico em `/historico`, a partir de Hoje: por treino, por músculo primário e por exercício (`trainingHistory` em `db/queries.ts`, `groupHistory` em `lib/history.ts`). Só conta treinos terminados e séries de trabalho.
+- Progresso em `/historico`: subida de carga, recordes e barras das semanas (`lib/progress.ts`). Com `?ver=`, as listas por treino, por músculo primário e por exercício (`trainingHistory` em `db/queries.ts`, `groupHistory` em `lib/history.ts`). Só conta treinos terminados e séries de trabalho.
 - Filtragem por dono em `backend/core/ownership.py`: cada modelo com dono define `OWNER_PATH`. Um modelo ou endpoint novo tem de entrar em `me/export/` e em `OWNED` (`tests/test_isolation.py`), senão os testes falham.
 - Sincronização: protocolo descrito em `backend/training/sync.py`. No cliente, sessões e séries só se escrevem por `frontend/src/db/records.ts`, que marca o que falta enviar e faz crescer o `client_updated_at`; os ecrãs leem do Dexie, nunca da API.
 - Exceção: programas, exercícios e perfil só se alteram com rede. Gravam-se na API e depois no Dexie (`frontend/src/db/catalog.ts`). O editor lê o programa da API e devolve os `id` dos dias, que os ligam aos treinos já feitos.
@@ -160,11 +165,12 @@ O primeiro utilizador é o próprio fundador, em preparação para a sua primeir
 
 ## 7. Design
 
-O mockup de referência está em: https://claude.ai/artifact/7SYMBm7JGwdssajTegD6Bi (painel + ecrã de registo no telemóvel).
+A referência é a pasta `identidade-visual/` (guia, cores, símbolo e letra), que vem da versão C aprovada pelo fundador: https://claude.ai/artifact/VuwSFfXjUgNBg5q4ybtQgj. Substitui o mockup inicial.
 
-- Tema escuro. Fundo `#111315`, superfícies `#1A1D21`, contornos `#2A2E34`, texto `#EDEDEA`, texto secundário `#9BA1A8`.
-- Acento único laranja `#FF6A2B` (ações principais, recordes, grupos prioritários). Azul `#7FB2FF` para alvos e referências. Verde `#7FD69B` só para progresso positivo.
-- Tipografia: **Barlow Condensed** para números e títulos (algarismos tabulares), **Inter** para o resto.
+- A ideia: a semana é uma barra, e cada treino feito põe um disco nela.
+- Claro e escuro têm o mesmo desenho. A cor é o dia do programa, nunca decoração.
+- Uma só letra, **Familjen Grotesk**, com algarismos tabulares nos números (`num`).
+- Animações só para mostrar o que mudou, sem nada vindo da rede, e desligadas para quem pede menos movimento.
 - Proibido: gradientes decorativos, cartões com borda colorida à esquerda, emojis, ícones genéricos de templates. **A interface não pode parecer gerada por IA.**
 - O ecrã de registo é pensado para uma mão, no ginásio: alvos de toque ≥ 44 px, teclado numérico, sem passos desnecessários.
 - Acessibilidade: contraste ≥ 4,5:1, elementos interativos reais (`button`, `input` + `label`).
