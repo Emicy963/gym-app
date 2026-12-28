@@ -1,4 +1,4 @@
-# CLAUDE.md — App de treino e nutrição
+# CLAUDE.md — Sópeso, app de treino e nutrição
 
 > Ficheiro de contexto do projeto. Lê-o por inteiro antes de qualquer tarefa.
 > Idioma: português (variante europeia/angolana) na UI, nos commits e na documentação. Código, nomes de modelos e de variáveis em inglês.
@@ -14,6 +14,7 @@
 - Claro ou escuro segue o telemóvel, ou fica fixo no Perfil (`localStorage`, por aparelho). `frontend/public/theme.js` repete essa escolha antes do primeiro desenho: mudar os dois.
 - O registo mostra uma série de cada vez (`components/SetPanel.tsx`), já preenchida (`defaultReps`, em `lib/workout.ts`), e o descanso ocupa o ecrã (`components/Rest.tsx`). Terminar leva a `/treino/:id/feito`.
 - A imagem para partilhar desenha-se no telemóvel (`lib/share.ts`), para sair sem rede.
+- A app chama-se **Sópeso** (com acento; `sopeso` em endereços e ficheiros). O logo, em todos os formatos, sai de `identidade-visual/logo/gerar.cjs`. O repositório e os endereços continuam `gym-app`: mudar o domínio obrigava a instalar a app de novo.
 - Menu: Hoje, Plano, Progresso, Corpo. O Perfil abre-se em Hoje; os exercícios, em Plano; o histórico, em Progresso.
 - Volume em `frontend/src/lib/volume.ts`: semana de segunda a domingo, comparada com o que o programa ativo pede. Mostra-se em `/historico` e em `/historico?ver=musculos`.
 - Medições (`BodyMetric`, app `body`) seguem no `sync/` e gravam-se com `saveMetrics` (`db/records.ts`). O cálculo da média de 7 dias está em `frontend/src/lib/body.ts` e exige 3 pesagens.
@@ -21,7 +22,7 @@
 - `manage.py demo` cria de novo uma conta com 12 semanas de dados fictícios, só em desenvolvimento. O email e a palavra-passe estão em `backend/training/management/commands/demo.py`.
 - Calorias em `frontend/src/lib/nutrition.ts`, no cliente, para rever sem rede. `nutritionStatus` (`db/queries.ts`) diz a fase, a meta em vigor e se há revisão. `Phase` e `NutritionTarget` (app `nutrition`) seguem no `sync/`. Uma meta nunca se altera: cada decisão, mesmo recusada, é uma linha nova.
 - Na app as fases chamam-se Bulking, Cutting e Manutenção (`PHASES` e `PHASE_HINTS`, em `labels.ts`), a pedido do fundador. Escolhem-se em Hoje ou em Corpo, e `/corpo/fase?tipo=cut` abre já no tipo certo.
-- Templates (67): o catálogo do fundador está em `backend/training/template_catalog.py`, em blocos com séries por nível, e os 3 primeiros em `seed.py`. Uma combinação nova é uma linha em `PROGRAMS`. Um template já criado não se altera pelo `seed`: muda-se no admin.
+- Templates (66): o catálogo do fundador está em `backend/training/template_catalog.py`, em blocos com séries por nível, e os 2 primeiros em `seed.py`. Uma combinação nova é uma linha em `PROGRAMS`. Um template já criado não se altera pelo `seed`: muda-se no admin.
 - `PlannedExercise.notes` é a indicação de execução ("Começa pela perna mais fraca"): escreve-se no editor e aparece no treino.
 - Uma tabela nova no `sync/` tem de entrar em `SYNCED` e no `post` (`backend/training/sync.py`) e em `GymDb.synced`, numa versão nova do Dexie que apague o `cursor`: a versão anterior deitava fora o que não conhecia.
 - Fotos (`ProgressPhoto`) só com rede. O telemóvel redu-las e tira-lhes os metadados (`lib/photo.ts`). Ficam na base de dados, por decisão do fundador; antes de abrir a app a muitos utilizadores, passar para armazenamento de ficheiros.
@@ -34,6 +35,7 @@
 - Produção: Vercel (frontend, `frontend/vercel.json`), Render (backend, `Dockerfile` + `render.yaml`) e Neon (PostgreSQL). O Vercel reencaminha `/api/` para o Render, para o browser ver um só domínio, como a sessão + CSRF exige. Se um dos endereços mudar, mudar os dois ficheiros. O contentor serve também a app compilada, que funciona sozinha no endereço do Render.
 - Segurança: `backend/config/middleware.py` limita o tamanho dos pedidos à API, marca as respostas como `private, no-store` e aplica a CSP, que se repete em `frontend/vercel.json` (um teste compara as duas). A CSP não aceita scripts dentro do HTML nem nada vindo de outro domínio.
 - O registo só aceita os emails em `DJANGO_REGISTRATION_EMAILS` (variável no Render). `DJANGO_NUM_PROXIES` tem de bater certo com o alojamento.
+- Cópias de segurança: todos os dias, no repositório privado `Emicy963/sopeso-copias`, que também experimenta repor cada uma. Lê o Neon com o segredo `DATABASE_URL`.
 - `DELETE` de um exercício arquiva-o sempre: outro dispositivo pode ter séries dele por enviar.
 
 **Desvios aprovados no plano da fase 1** (prevalecem sobre as secções 5 e 7):

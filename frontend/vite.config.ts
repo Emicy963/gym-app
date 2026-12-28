@@ -13,9 +13,9 @@ export default defineConfig({
       // A versão nova entra na próxima vez que a app abrir.
       injectRegister: 'script-defer',
       manifest: {
-        name: 'App de treino',
-        short_name: 'Treino',
-        description: 'Registo de treino, com ou sem rede.',
+        name: 'Sópeso',
+        short_name: 'Sópeso',
+        description: 'O teu treino, com ou sem rede.',
         lang: 'pt',
         id: '/',
         start_url: '/',
