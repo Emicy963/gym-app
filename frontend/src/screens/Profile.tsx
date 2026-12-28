@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { type FormEvent, useState } from 'react'
+import { Link } from 'react-router'
 
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Field } from '../components/Field'
@@ -13,7 +14,8 @@ import { formatDecimal } from '../lib/decimal'
 import { ACTIVITY_LEVELS, SEXES } from '../lib/labels'
 import { type Athlete, bmi } from '../lib/nutrition'
 import { useAction, useRemote } from '../lib/remote'
-import { card, page, primary, quiet, secondary, title } from '../lib/styles'
+import { back, card, page, primary, quiet, secondary, title } from '../lib/styles'
+import { readTheme, saveTheme, type ThemeChoice } from '../lib/theme'
 
 const UNSET: [string, string] = ['', 'Por preencher']
 
@@ -24,17 +26,21 @@ export function Profile() {
 
   return (
     <main className={page}>
-      <header>
+      <header className="flex flex-col">
+        <Link to="/" className={back}>
+          ‹ Hoje
+        </Link>
         <h1 className={title}>Perfil</h1>
-        <p className="text-sm text-muted">{account.email}</p>
+        <p className="text-[15px] text-soft">{account.email}</p>
       </header>
       {me.data ? <Details me={me.data} /> : <ErrorMessage error={me.error} onRetry={me.retry} />}
+      <Appearance />
       <Export />
       <button type="button" onClick={async () => setMessage(await leave())} className={secondary}>
         Sair
       </button>
       {message && (
-        <p role="alert" className="text-sm text-accent">
+        <p role="alert" className="text-sm text-alert">
           {message}
         </p>
       )}
@@ -62,7 +68,7 @@ function Details({ me }: { me: Athlete }) {
 
   return (
     <form onSubmit={submit} onChange={() => setSaved(false)} className="flex flex-col gap-4">
-      <p className="text-sm text-soft">
+      <p className="text-[15px] text-soft">
         Serve para calcular as calorias e a proteína de cada fase. Mudá-lo não altera uma fase já
         começada.
       </p>
@@ -111,10 +117,42 @@ function Bmi({ height }: { height: number }) {
   )
   if (!weight) return null
   return (
-    <p className="text-sm text-muted">
+    <p className="text-[15px] text-soft">
       IMC: {formatDecimal(oneDecimal(bmi(weight, height)))}. Só informativo: não distingue músculo de
       gordura.
     </p>
+  )
+}
+
+const THEMES: [ThemeChoice, string][] = [
+  ['auto', 'Automático'],
+  ['light', 'Claro'],
+  ['dark', 'Escuro'],
+]
+
+/** Fica neste telemóvel: cada aparelho pode ter o seu. */
+function Appearance() {
+  const [choice, setChoice] = useState(readTheme)
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-[15px] text-soft">Aspeto</legend>
+      <div className="grid grid-cols-3 gap-1.5 rounded-[20px] bg-surface p-1.5">
+        {THEMES.map(([value, text]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={choice === value}
+            onClick={() => {
+              saveTheme(value)
+              setChoice(value)
+            }}
+            className="press min-h-12 rounded-2xl font-bold text-soft aria-pressed:bg-ink aria-pressed:text-ground"
+          >
+            {text}
+          </button>
+        ))}
+      </div>
+    </fieldset>
   )
 }
 
@@ -143,7 +181,7 @@ function Export() {
 
   return (
     <section aria-label="Os meus dados" className={card}>
-      <p className="text-sm text-soft">
+      <p className="text-[15px] text-soft">
         Descarrega uma cópia da conta, dos programas, dos exercícios, de todos os treinos, das
         medidas, das fases e das metas. As fotos vão num ficheiro à parte.
       </p>
@@ -180,8 +218,8 @@ function DeleteAccount() {
   }
   return (
     <form onSubmit={submit} className={card}>
-      <h2 className="font-semibold">Eliminar conta</h2>
-      <p className="text-sm text-soft">
+      <h2 className="text-[22px] leading-tight font-bold">Eliminar conta</h2>
+      <p className="text-[15px] text-soft">
         Apaga a conta e todos os treinos, programas, exercícios, medidas, fases e fotos, no
         servidor e neste telemóvel.
       </p>

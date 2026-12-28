@@ -1,30 +1,193 @@
 @import 'tailwindcss';
 
-@theme {
-  --color-ground: #111315;
-  --color-surface: #1a1d21;
-  --color-line: #2a2e34;
-  --color-edge: #3a3f46;
-  --color-soft: #c9cdd2;
-  --color-ink: #ededea;
-  --color-muted: #9ba1a8;
-  --color-accent: #ff6a2b;
-  --color-target: #7fb2ff;
-  --color-positive: #7fd69b;
-  --font-sans: 'Inter Variable', system-ui, sans-serif;
-  --font-display: 'Barlow Condensed', sans-serif;
+/*
+  A cor do dia troca de papel entre os modos: no claro é o fundo (field), no escuro é a tinta
+  (title, act, mark). Tudo o resto só inverte claro e escuro. Ver identidade-visual/README.md.
+*/
+@theme inline {
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-edge: var(--edge);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-alert: var(--alert);
+  --color-hue: var(--hue);
+  --color-onhue: var(--onhue);
+  --color-field: var(--field);
+  --color-onfield: var(--onfield);
+  --color-title: var(--title);
+  --color-act: var(--act);
+  --color-onact: var(--onact);
+  --color-step: var(--step);
+  --color-mark: var(--mark);
+  --color-onmark: var(--onmark);
+  --color-rim: var(--rim);
+  --font-sans: 'Familjen Grotesk Variable', system-ui, sans-serif;
 }
+
+/* Registadas como cores, para a passagem entre modos e entre dias ser gradual. */
+@property --ground { syntax: '<color>'; inherits: true; initial-value: #e9ebf4; }
+@property --surface { syntax: '<color>'; inherits: true; initial-value: #fafbfe; }
+@property --line { syntax: '<color>'; inherits: true; initial-value: #c9cddd; }
+@property --edge { syntax: '<color>'; inherits: true; initial-value: #757a94; }
+@property --ink { syntax: '<color>'; inherits: true; initial-value: #0d0f1a; }
+@property --soft { syntax: '<color>'; inherits: true; initial-value: #4b5068; }
+@property --field { syntax: '<color>'; inherits: true; initial-value: #c8f031; }
+@property --onfield { syntax: '<color>'; inherits: true; initial-value: #0d0f1a; }
+@property --title { syntax: '<color>'; inherits: true; initial-value: #0d0f1a; }
+@property --act { syntax: '<color>'; inherits: true; initial-value: #0d0f1a; }
+@property --onact { syntax: '<color>'; inherits: true; initial-value: #fafbfe; }
+@property --step { syntax: '<color>'; inherits: true; initial-value: #0d0f1a22; }
+@property --mark { syntax: '<color>'; inherits: true; initial-value: #0d0f1a; }
+@property --onmark { syntax: '<color>'; inherits: true; initial-value: #fafbfe; }
+@property --rim { syntax: '<color>'; inherits: true; initial-value: #0d0f1a; }
 
 @layer base {
-  html {
-    color-scheme: dark;
+  :root {
+    color-scheme: light;
+    --hue: #c8f031;
+    --onhue: #0d0f1a;
+    --night: #0d0f1a;
+    --paper: #fafbfe;
+    --ground: #e9ebf4;
+    --surface: #fafbfe;
+    --line: #c9cddd;
+    --edge: #757a94;
+    --ink: var(--night);
+    --soft: #4b5068;
+    --alert: #b3261e;
+    --field: var(--hue);
+    --onfield: var(--onhue);
+    --title: var(--onhue);
+    --act: var(--onhue);
+    --onact: var(--paper);
+    --step: #0d0f1a22;
+    --mark: var(--night);
+    --onmark: var(--paper);
+    --rim: var(--night);
+    transition:
+      --ground 0.45s ease, --surface 0.45s ease, --line 0.45s ease, --edge 0.45s ease,
+      --ink 0.45s ease, --soft 0.45s ease, --field 0.45s ease, --onfield 0.45s ease,
+      --title 0.45s ease, --act 0.45s ease, --onact 0.45s ease, --step 0.45s ease,
+      --mark 0.45s ease, --onmark 0.45s ease, --rim 0.45s ease;
   }
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --ground: #0d0f1a;
+    --surface: #181b2a;
+    --line: #2d3146;
+    --edge: #6c7292;
+    --ink: #f3f4fa;
+    --soft: #a9aec4;
+    --alert: #ff9088;
+    --field: #0d0f1a;
+    --onfield: #f3f4fa;
+    --title: var(--hue);
+    --act: var(--hue);
+    --onact: var(--night);
+    --step: #181b2a;
+    --mark: var(--hue);
+    --onmark: var(--night);
+    --rim: transparent;
+  }
+  /* Os discos: um por dia do programa. Os mesmos nos dois modos, menos o preto, que fica branco. */
+  :root[data-tone='0'], [data-plate='0'] { --hue: #9478ff; }
+  :root[data-tone='1'], [data-plate='1'] { --hue: #5b9bff; }
+  :root[data-tone='2'], [data-plate='2'] { --hue: #c8f031; }
+  :root[data-tone='3'], [data-plate='3'] { --hue: #35d07f; }
+  :root[data-tone='4'], [data-plate='4'] { --hue: #0d0f1a; --onhue: #fafbfe; }
+  :root[data-tone='5'], [data-plate='5'] { --hue: #ffb020; }
+  :root[data-tone='6'], [data-plate='6'] { --hue: #ff7ab6; }
+  :root[data-tone='4'] { --onact: var(--night); --step: #fafbfe2e; }
+  :root[data-theme='dark'][data-tone='4'], [data-theme='dark'] [data-plate='4'] {
+    --hue: #f3f4fa;
+    --onhue: #0d0f1a;
+    --step: #181b2a;
+  }
+  [data-plate]:not([data-plate='4']) { --onhue: #0d0f1a; }
+
   body {
     @apply bg-ground font-sans text-ink;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, a, input, select, summary {
+    outline-offset: 3px;
+  }
+  :focus-visible {
+    outline: 3px solid var(--edge);
+  }
+  button:not(:disabled) {
+    cursor: pointer;
   }
 }
 
+/* Telemóveis baixos, ou com a barra do browser aberta. */
+@custom-variant short (@media (max-height: 820px));
+
 @utility num {
-  font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
+}
+
+/* Animações: só transform, opacity e clip-path, para correrem bem em telemóveis modestos. */
+@theme {
+  --animate-enter: enter 0.22s ease-out both;
+  --animate-plate: plate 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+  --animate-flood: flood 0.45s cubic-bezier(0.4, 0, 0.1, 1) both;
+  --animate-draw: draw 0.9s ease-out both;
+  --animate-grow: grow 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-up: tick-up 0.18s ease-out;
+  --animate-down: tick-down 0.18s ease-out;
+
+  @keyframes enter {
+    from { opacity: 0; }
+  }
+  /* O disco entra pela ponta da barra e encosta. */
+  @keyframes plate {
+    from { opacity: 0; transform: translateX(70vw); }
+    30% { opacity: 1; }
+  }
+  /* A cor sobe e enche o ecrã quando a série fica feita. */
+  @keyframes flood {
+    from { clip-path: inset(100% 0 0 0); }
+    to { clip-path: inset(0); }
+  }
+  @keyframes draw {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+  }
+  @keyframes grow {
+    from { transform: scaleX(0); }
+  }
+  @keyframes tick-up {
+    from { opacity: 0.2; transform: translateY(0.18em); }
+  }
+  @keyframes tick-down {
+    from { opacity: 0.2; transform: translateY(-0.18em); }
+  }
+}
+
+@utility press {
+  transition: transform 0.12s ease-out;
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
+
+@utility sheet {
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  @starting-style {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    transition: none;
+  }
+  *, ::before, ::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition: none !important;
+  }
 }

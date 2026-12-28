@@ -37,7 +37,7 @@ function summary(day: BodyMetric): string {
     ...(sizes.length > 3
       ? [`${sizes.length} medidas`]
       : sizes.map((measure) => `${MEASURE_NAMES[measure]} ${formatDecimal(day[measure]!)}`)),
-  ].join(' · ')
+  ].join(', ')
 }
 
 export function Body() {
@@ -45,6 +45,7 @@ export function Body() {
   const [today] = useState(() => localDate(new Date()))
   const [date, setDate] = useState(today)
   const [shown, setShown] = useState(PAGE)
+  const [adding, setAdding] = useState(false)
   const days = useLiveQuery(() => bodyHistory(db), [db])
   if (!days) return null
 
@@ -52,27 +53,35 @@ export function Body() {
 
   function edit(day: string) {
     setDate(day)
-    window.scrollTo(0, 0)
+    setAdding(true)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   return (
     <main className={page}>
-      <h1 className={title}>Corpo</h1>
-      <EntryForm
-        key={`${date} ${current?.client_updated_at}`}
-        date={date}
-        today={today}
-        current={current}
-        onDate={setDate}
-      />
-      <PhaseCard today={today} />
       <Weight days={days} today={today} />
+      {adding || !days.length ? (
+        <EntryForm
+          key={`${date} ${current?.client_updated_at}`}
+          date={date}
+          today={today}
+          current={current}
+          onDate={setDate}
+          // Na primeira pesagem, continua aberto para se juntarem as medidas.
+          onSave={() => setAdding(true)}
+        />
+      ) : (
+        <button type="button" onClick={() => setAdding(true)} className={primary}>
+          Registar peso ou medidas
+        </button>
+      )}
+      <PhaseCard today={today} />
       <Sizes days={days} />
       <section aria-labelledby="photos" className={card}>
-        <h2 id="photos" className="font-semibold">
+        <h2 id="photos" className="text-[22px] leading-tight font-bold">
           Fotos de progresso
         </h2>
-        <p className="text-sm text-muted">Compara duas datas, de frente, de lado e de costas.</p>
+        <p className="text-[15px] text-soft">Compara duas datas, de frente, de lado e de costas.</p>
         <Link to="/corpo/fotos" className={secondary}>
           Ver fotos
         </Link>
@@ -80,7 +89,7 @@ export function Body() {
 
       {days.length > 0 && (
         <section aria-labelledby="entries" className="flex flex-col gap-2">
-          <h2 id="entries" className="font-semibold">
+          <h2 id="entries" className="text-[22px] leading-tight font-bold">
             Registos
           </h2>
           <ul className="divide-y divide-line">
@@ -95,7 +104,7 @@ export function Body() {
                     className="flex min-h-12 w-full items-center justify-between gap-3 py-2 text-left"
                   >
                     <span className="shrink-0">{shortDate(day.date)}</span>
-                    <span className="text-right text-sm text-muted">
+                    <span className="text-right text-[15px] text-soft">
                       {summary(day)}
                     </span>
                   </button>
@@ -120,7 +129,7 @@ function PhaseCard({ today }: { today: string }) {
   const { phase, target, due } = status
   return (
     <section aria-labelledby="phase" className={card}>
-      <h2 id="phase" className="font-semibold">
+      <h2 id="phase" className="text-[22px] leading-tight font-bold">
         {phase ? PHASES[phase.kind] : 'Calorias e proteína'}
       </h2>
       {phase && target ? (
@@ -129,7 +138,7 @@ function PhaseCard({ today }: { today: string }) {
           <PaceText status={status} phase={phase} />
         </>
       ) : (
-        <p className="text-sm text-muted">
+        <p className="text-[15px] text-soft">
           Escolhe construção, definição ou manutenção e a app calcula as tuas metas.
         </p>
       )}
@@ -145,9 +154,10 @@ type FormProps = {
   today: string
   current?: BodyMetric
   onDate: (date: string) => void
+  onSave: () => void
 }
 
-function EntryForm({ date, today, current, onDate }: FormProps) {
+function EntryForm({ date, today, current, onDate, onSave }: FormProps) {
   const { db } = useApp()
   const [invalid, setInvalid] = useState<Measure[]>([])
   const [open, setOpen] = useState(() => SIZES.some((measure) => (current?.[measure] ?? null) !== null))
@@ -171,6 +181,7 @@ function EntryForm({ date, today, current, onDate }: FormProps) {
     setEmpty(nothing && !current)
     if (wrong.length || (nothing && !current)) return
     if (nothing && !confirm('Apagar este registo?')) return
+    onSave()
     await saveMetrics(db, date, values as Measures)
   }
 
@@ -211,7 +222,7 @@ function EntryForm({ date, today, current, onDate }: FormProps) {
         </button>
       )}
       {empty && (
-        <p role="alert" className="text-sm text-accent">
+        <p role="alert" className="text-sm text-alert">
           Escreve pelo menos um valor.
         </p>
       )}
@@ -224,7 +235,6 @@ function EntryForm({ date, today, current, onDate }: FormProps) {
 
 function Weight({ days, today }: { days: BodyMetric[]; today: string }) {
   const weighings = valuesOf(days, 'weight_kg')
-  if (!weighings.length) return null
   const average = weekAverage(weighings, today)
   const before = weekAverage(weighings, addDays(today, -7))
   const recent = weekOf(weighings, today).length
@@ -233,33 +243,91 @@ function Weight({ days, today }: { days: BodyMetric[]; today: string }) {
     .map((w) => ({ ...w, trend: weekAverage(weighings, w.date) }))
 
   return (
-    <section aria-label="Peso" className={card}>
-      <div>
-        <p className="text-sm text-muted">Peso, média de 7 dias</p>
-        {average === null ? (
-          <p>
-            Aparece com {MIN_WEIGHINGS} pesagens em 7 dias. Tens {recent}.
+    <section aria-label="Peso" className="flex flex-col gap-4">
+      {average === null ? (
+        <div>
+          <h1 className={title}>Corpo</h1>
+          <p className="mt-2 text-lg leading-snug text-soft">
+            A média do peso aparece com {MIN_WEIGHINGS} pesagens em 7 dias. Tens {recent}.
           </p>
-        ) : (
-          <>
-            <p className="num text-4xl font-semibold">{formatDecimal(oneDecimal(average))} kg</p>
-            {before !== null && (
-              <p className="text-sm text-muted">
-                {signed(average - before)} kg em relação à semana anterior
-              </p>
-            )}
-          </>
-        )}
-      </div>
+        </div>
+      ) : (
+        <div>
+          <h1 className="num text-[min(100px,25vw)] leading-[0.9] font-bold tracking-[-0.05em]">
+            {formatDecimal(oneDecimal(average))}
+            <span className="text-[0.3em] tracking-normal"> kg</span>
+          </h1>
+          <p className="mt-3 text-lg leading-snug text-soft">
+            Média de 7 dias
+            {before !== null &&
+              `, ${signed(average - before)} kg em relação à semana anterior`}
+            .
+          </p>
+        </div>
+      )}
       {points.length > 1 && (
-        <>
-          <LineChart points={points} label={`Últimos ${CHART_DAYS} dias`} unit="kg" />
-          <p className="text-xs text-muted">
-            Os pontos são as pesagens e a linha é a média de 7 dias.
-          </p>
-        </>
+        <LineChart points={points} label={`Últimos ${CHART_DAYS} dias`} unit="kg" />
       )}
     </section>
+  )
+}
+
+/** Cada medida com os seus lados, a última de cada uma, em cm. */
+const PAIRS: [string, Measure, Measure?][] = [
+  ['Ombros', 'shoulders_cm'],
+  ['Peito', 'chest_cm'],
+  ['Cintura', 'waist_cm'],
+  ['Braço', 'arm_left_cm', 'arm_right_cm'],
+  ['Antebraço', 'forearm_left_cm', 'forearm_right_cm'],
+  ['Coxa', 'thigh_left_cm', 'thigh_right_cm'],
+  ['Panturrilha', 'calf_left_cm', 'calf_right_cm'],
+]
+
+function SizeTable({ days }: { days: BodyMetric[] }) {
+  const latest = (measure?: Measure) => measure && valuesOf(days, measure).at(-1)?.value
+  const rows = PAIRS.map(([name, left, right]) => ({
+    name,
+    left: latest(left),
+    right: latest(right),
+    single: !right,
+  })).filter((each) => each.left !== undefined || each.right !== undefined)
+  const cell = 'num py-2.5 text-right font-bold'
+  const text = (value?: number) => (value === undefined ? '' : formatDecimal(value))
+  return (
+    <table className="w-full text-[17px]">
+      <thead>
+        <tr className="text-[15px] text-soft *:font-medium">
+          <th scope="col" className="text-left">
+            cm
+          </th>
+          <th scope="col" className="w-18 text-right">
+            esq.
+          </th>
+          <th scope="col" className="w-18 text-right">
+            dir.
+          </th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-line">
+        {rows.map(({ name, left, right, single }) => (
+          <tr key={name}>
+            <th scope="row" className="py-2.5 text-left font-medium">
+              {name}
+            </th>
+            {single ? (
+              <td colSpan={2} className={cell}>
+                {text(left)}
+              </td>
+            ) : (
+              <>
+                <td className={cell}>{text(left)}</td>
+                <td className={cell}>{text(right)}</td>
+              </>
+            )}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }
 
@@ -273,7 +341,11 @@ function Sizes({ days }: { days: BodyMetric[] }) {
   const previous = points.at(-2)
 
   return (
-    <section aria-label="Medidas" className={card}>
+    <section aria-labelledby="sizes" className={card}>
+      <h2 id="sizes" className="text-[22px] leading-tight font-bold">
+        Medidas
+      </h2>
+      <SizeTable days={days} />
       <SelectField
         label="Medida"
         value={measure}
@@ -281,12 +353,12 @@ function Sizes({ days }: { days: BodyMetric[] }) {
         options={available.map((each): [string, string] => [each, MEASURE_NAMES[each]])}
       />
       <div>
-        <p className="num text-4xl font-semibold">
+        <p className="num text-[44px] leading-none font-bold tracking-tight">
           {formatDecimal(last.value)} cm{' '}
-          <span className="text-xl text-muted">· {shortDate(last.date)}</span>
+          <span className="text-xl text-soft">{shortDate(last.date)}</span>
         </p>
         {previous && (
-          <p className="text-sm text-muted">
+          <p className="text-[15px] text-soft">
             {signed(last.value - previous.value)} cm em relação a {shortDate(previous.date)}
           </p>
         )}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import type { Exercise } from '../db/db'
 import { MUSCLES } from '../lib/labels'
+import { input, quiet } from '../lib/styles'
 import { plain } from '../lib/text'
 
 type Props = {
@@ -29,15 +30,15 @@ export function ExercisePicker({ title, exercises, current, onPick, onClose }: P
       ref={dialog}
       onClose={onClose}
       aria-label={title}
-      className="m-0 h-dvh max-h-none w-full max-w-none bg-ground text-ink"
+      className="m-0 sheet h-dvh max-h-none w-full max-w-none bg-ground text-ink"
     >
       <div className="mx-auto flex h-full max-w-md flex-col gap-3 px-4.5 py-5">
         <div className="flex items-center justify-between">
-          <h2 className="num text-2xl font-bold uppercase">{title}</h2>
+          <h2 className="text-2xl font-bold">{title}</h2>
           <button
             type="button"
             onClick={() => dialog.current?.close()}
-            className="min-h-11 text-sm text-soft underline"
+            className={quiet}
           >
             Cancelar
           </button>
@@ -48,7 +49,7 @@ export function ExercisePicker({ title, exercises, current, onPick, onClose }: P
           placeholder="Procurar"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          className="min-h-12 rounded-lg border border-edge bg-surface px-3 text-base placeholder:text-muted focus:outline-2 focus:outline-accent"
+          className={input}
         />
         <ul className="flex-1 divide-y divide-line overflow-y-auto pr-3">
           {found.map((exercise) => (
@@ -59,13 +60,13 @@ export function ExercisePicker({ title, exercises, current, onPick, onClose }: P
                 className="flex min-h-12 w-full items-center justify-between gap-3 text-left"
               >
                 <span>{exercise.name}</span>
-                <span className="shrink-0 text-sm text-muted">
+                <span className="shrink-0 text-[15px] text-soft">
                   {MUSCLES[exercise.primary_muscle]}
                 </span>
               </button>
             </li>
           ))}
-          {!found.length && <li className="py-4 text-muted">Nenhum exercício encontrado.</li>}
+          {!found.length && <li className="py-4 text-soft">Nenhum exercício encontrado.</li>}
         </ul>
       </div>
     </dialog>

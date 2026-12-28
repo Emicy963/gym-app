@@ -9,7 +9,7 @@ import type { Exercise } from '../db/db'
 import { useApp } from '../lib/context'
 import { EQUIPMENT, MUSCLES } from '../lib/labels'
 import { useAction } from '../lib/remote'
-import { page, quiet, secondary, title } from '../lib/styles'
+import { back, input, page, quiet, secondary, title } from '../lib/styles'
 import { plain } from '../lib/text'
 
 export function Exercises() {
@@ -28,7 +28,12 @@ export function Exercises() {
 
   return (
     <main className={page}>
-      <h1 className={title}>Exercícios</h1>
+      <header className="flex flex-col">
+        <Link to="/programas" className={back}>
+          ‹ Plano
+        </Link>
+        <h1 className={title}>Exercícios</h1>
+      </header>
       <Link to="/exercicios/novo" className={secondary}>
         Criar exercício
       </Link>
@@ -38,7 +43,7 @@ export function Exercises() {
         placeholder="Procurar"
         value={search}
         onChange={(event) => setSearch(event.target.value)}
-        className="min-h-12 rounded-lg border border-line bg-surface px-3 text-base placeholder:text-muted focus:outline-2 focus:outline-accent"
+        className={input}
       />
       <SelectField
         label="Músculo"
@@ -55,7 +60,7 @@ export function Exercises() {
               <Link
                 to={`/exercicios/${exercise.id}`}
                 aria-label={`Editar ${exercise.name}`}
-                className="inline-flex min-h-11 shrink-0 items-center text-sm text-soft underline"
+                className="inline-flex min-h-11 shrink-0 items-center font-bold underline underline-offset-4"
               >
                 Editar
               </Link>
@@ -63,11 +68,11 @@ export function Exercises() {
           </li>
         ))}
       </ul>
-      {!available.length && <p className="text-muted">Nenhum exercício encontrado.</p>}
+      {!available.length && <p className="text-soft">Nenhum exercício encontrado.</p>}
 
       {archived.length > 0 && (
         <section aria-labelledby="archived">
-          <h2 id="archived" className="font-semibold">
+          <h2 id="archived" className="text-[22px] leading-tight font-bold">
             Arquivados
           </h2>
           <ErrorMessage error={error} />
@@ -97,8 +102,8 @@ function Description({ exercise }: { exercise: Exercise }) {
   return (
     <Link to={`/exercicios/${exercise.id}/historico`} className="flex min-h-11 flex-1 flex-col">
       <span>{exercise.name}</span>
-      <span className="text-sm text-muted">
-        {MUSCLES[exercise.primary_muscle]} · {EQUIPMENT[exercise.equipment]}
+      <span className="text-[15px] text-soft">
+        {MUSCLES[exercise.primary_muscle]}, {EQUIPMENT[exercise.equipment]}
       </span>
     </Link>
   )

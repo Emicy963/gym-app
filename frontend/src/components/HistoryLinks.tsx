@@ -19,7 +19,7 @@ export function HistoryLinks({ current }: { current?: string }) {
               to={`/historico?ver=${view}`}
               replace={current !== undefined}
               aria-current={current === view ? 'page' : undefined}
-              className={`${secondary} px-2 text-sm aria-[current=page]:border-accent aria-[current=page]:text-accent`}
+              className={`${secondary} px-2 aria-[current=page]:bg-ink aria-[current=page]:text-ground`}
             >
               {text}
             </Link>

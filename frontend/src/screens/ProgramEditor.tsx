@@ -24,7 +24,7 @@ import {
   toDraft,
 } from '../lib/program'
 import { useAction, useRemote } from '../lib/remote'
-import { card, page, primary, quiet, secondary, title } from '../lib/styles'
+import { back, card, page, primary, quiet, secondary, title } from '../lib/styles'
 
 export function ProgramEditor() {
   const { programId } = useParams()
@@ -35,8 +35,8 @@ export function ProgramEditor() {
   if (data) return <Editor key={data.id} program={data} />
   return (
     <main className={page}>
-      <Link to="/programas" className="inline-flex min-h-11 items-center text-sm text-soft">
-        ‹ Programas
+      <Link to="/programas" className={back}>
+        ‹ Plano
       </Link>
       {error ? <ErrorMessage error={error} onRetry={retry} /> : <p role="status">A abrir…</p>}
     </main>
@@ -87,7 +87,7 @@ function Editor({ program }: { program?: Program }) {
   }
 
   async function remove(id: number) {
-    if (!confirm('Apagar este programa? Os treinos já registados ficam no histórico.')) return
+    if (!confirm('Apagar este plano? Os treinos já registados ficam no histórico.')) return
     if (await run(() => deleteProgram(db, id))) await leave()
   }
 
@@ -109,14 +109,14 @@ function Editor({ program }: { program?: Program }) {
   return (
     <main className={page}>
       <header className="flex flex-col">
-        <Link to="/programas" className="inline-flex min-h-11 items-center text-sm text-soft">
-          ‹ Programas
+        <Link to="/programas" className={back}>
+          ‹ Plano
         </Link>
-        <h1 className={title}>{program ? 'Editar programa' : 'Novo programa'}</h1>
+        <h1 className={title}>{program ? 'Editar plano' : 'Novo plano'}</h1>
       </header>
 
       <Field
-        label="Nome do programa"
+        label="Nome do plano"
         value={draft.name}
         maxLength={100}
         onChange={(event) => setDraft({ ...draft, name: event.target.value })}
@@ -234,19 +234,19 @@ function Editor({ program }: { program?: Program }) {
 
       {program && (
         <button type="button" disabled={busy} onClick={() => remove(program.id)} className={quiet}>
-          Apagar programa
+          Apagar plano
         </button>
       )}
 
-      <div className="sticky bottom-0 -mx-5 -mb-8 flex flex-col gap-2 border-t border-line bg-ground px-5 py-3">
+      <div className="sticky bottom-0 z-10 -mx-6 -mb-8 flex flex-col gap-2 bg-ground px-6 py-3">
         {Object.keys(errors).length > 0 && (
-          <p role="alert" className="text-sm text-accent">
+          <p role="alert" className="text-sm text-alert">
             Corrige os campos assinalados.
           </p>
         )}
         <ErrorMessage error={error} />
         <button type="button" disabled={busy} onClick={save} className={primary}>
-          Guardar programa
+          Guardar plano
         </button>
       </div>
 

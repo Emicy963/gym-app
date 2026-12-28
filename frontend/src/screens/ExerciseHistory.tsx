@@ -9,7 +9,7 @@ import { shortDate } from '../lib/dates'
 import { formatDecimal } from '../lib/decimal'
 import { EQUIPMENT, MUSCLES } from '../lib/labels'
 import { oneRepMax } from '../lib/progression'
-import { card, page, secondary, title } from '../lib/styles'
+import { back, card, page, secondary, title } from '../lib/styles'
 import { describeSets } from '../lib/workout'
 
 const PAGE = 10
@@ -52,27 +52,27 @@ export function ExerciseHistory() {
         <button
           type="button"
           onClick={() => (opened ? navigate('/exercicios') : navigate(-1))}
-          className="min-h-11 self-start text-sm text-soft"
+          className={back}
         >
           ‹ Voltar
         </button>
         <h1 className={title}>{exercise.name}</h1>
-        <p className="text-sm text-muted">
-          {MUSCLES[exercise.primary_muscle]} · {EQUIPMENT[exercise.equipment]}
+        <p className="text-[15px] text-soft">
+          {MUSCLES[exercise.primary_muscle]}, {EQUIPMENT[exercise.equipment]}
         </p>
       </header>
 
       {record && (
         <section aria-label="1RM estimado" className={card}>
           <div>
-            <p className="text-sm text-muted">Recorde de 1RM estimado</p>
-            <p className="num text-4xl font-semibold text-accent">
+            <p className="text-[15px] text-soft">Recorde de 1RM estimado</p>
+            <p className="num text-[44px] leading-none font-bold tracking-tight text-mark">
               {formatDecimal(record.value)} kg{' '}
-              <span className="text-xl text-muted">· {shortDate(record.date)}</span>
+              <span className="text-xl text-soft">{shortDate(record.date)}</span>
             </p>
           </div>
           {points.length > 1 && <LineChart points={points} label="Por sessão" unit="kg" />}
-          <p className="text-xs text-muted">
+          <p className="text-sm text-soft">
             O máximo que levantarias uma vez, calculado pela melhor série até 12 reps.
           </p>
         </section>
@@ -80,22 +80,22 @@ export function ExerciseHistory() {
 
       {history.length ? (
         <section aria-labelledby="sessions" className="flex flex-col gap-2">
-          <h2 id="sessions" className="font-semibold">
+          <h2 id="sessions" className="text-[22px] leading-tight font-bold">
             Sessões
           </h2>
           <ul className="flex flex-col divide-y divide-line">
             {history.slice(0, shown).map(({ session, sets, max }) => (
               <li key={session.id}>
                 <Link to={`/treino/${session.id}`} className="flex min-h-14 flex-col gap-0.5 py-2">
-                  <span className="flex justify-between gap-3 text-sm text-muted">
+                  <span className="flex justify-between gap-3 text-[15px] text-soft">
                     <span>
-                      {shortDate(session.date)} · {session.name}
+                      {shortDate(session.date)}, {session.name}
                     </span>
                     {max !== null && (
                       <span className="shrink-0">1RM {formatDecimal(max)} kg</span>
                     )}
                   </span>
-                  <span className="num text-lg font-semibold">{describeSets(sets)}</span>
+                  <span className="num text-[17px] font-bold">{describeSets(sets)}</span>
                 </Link>
               </li>
             ))}
@@ -107,7 +107,7 @@ export function ExerciseHistory() {
           )}
         </section>
       ) : (
-        <p className="text-muted">Ainda não há séries de trabalho deste exercício.</p>
+        <p className="text-soft">Ainda não há séries de trabalho deste exercício.</p>
       )}
     </main>
   )

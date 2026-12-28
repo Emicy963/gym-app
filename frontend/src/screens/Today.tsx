@@ -1,18 +1,23 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
-import { HistoryLinks } from '../components/HistoryLinks'
-import type { TrainingDay } from '../db/db'
+import { WeekBar } from '../components/WeekBar'
+import type { Exercise, Program, TrainingDay } from '../db/db'
+import { nutritionStatus, suggestionFor } from '../db/queries'
 import { addSession } from '../db/records'
 import type { SyncStatus } from '../db/sync'
-import { nutritionStatus, suggestionFor } from '../db/queries'
+import { signed } from '../lib/body'
 import { useApp } from '../lib/context'
 import { localDate, mondayOf, shortDate, weekday } from '../lib/dates'
-import { ACTIONS, PHASES, WEEKDAYS } from '../lib/labels'
+import { doneInWeek, musclesText, nextDay, splitName, titleSize, toneOf } from '../lib/days'
 import { formatDecimal } from '../lib/decimal'
+import { PHASES, WEEKDAYS } from '../lib/labels'
+import { workingLoad } from '../lib/progression'
+import { act, card, heading, quiet } from '../lib/styles'
+import { useTone } from '../lib/theme'
+import { TONES } from '../lib/tones'
 import { countSets, workoutItems } from '../lib/workout'
-import { card, page, primary, secondary, title } from '../lib/styles'
 
 const STATUS_TEXT: Record<SyncStatus, string> = {
   idle: 'Sincronizado',
@@ -23,7 +28,7 @@ const STATUS_TEXT: Record<SyncStatus, string> = {
 }
 
 export function Today() {
-  const { db } = useApp()
+  const { account, db } = useApp()
   const navigate = useNavigate()
   const [choosing, setChoosing] = useState(false)
   const [now, setNow] = useState(() => new Date())
@@ -36,28 +41,24 @@ export function Today() {
   }, [])
 
   const data = useLiveQuery(async () => {
-    const [program, all, sets] = await Promise.all([
-      db.programs.filter((p) => p.is_active).first(),
-      db.sessions.orderBy('started_at').reverse().toArray(),
-      db.sets.toArray(),
+    const [programs, sessions, exercises] = await Promise.all([
+      db.programs.toArray(),
+      db.sessions.filter((s) => !s.deleted_at).toArray(),
+      db.exercises.toArray(),
     ])
-    return {
-      program,
-      sessions: all.filter((s) => !s.deleted_at),
-      sets: sets.filter((s) => !s.deleted_at && s.set_type === 'work'),
-    }
+    return { programs, sessions, exercises: new Map(exercises.map((e) => [e.id, e])) }
   }, [db])
+
+  const program = data?.programs.find((p) => p.is_active)
+  const open = data?.sessions.find((s) => !s.ended_at)
+  const today = program?.days.find((d) => d.weekday === weekday(now))
+  useTone(data && toneOf(data.programs, open ? open.training_day : (today?.id ?? null)))
   if (!data) return null
 
-  const { program, sessions, sets } = data
-  const open = sessions.find((s) => !s.ended_at)
-  const finished = sessions.filter((s) => s.ended_at)
-  const today = program?.days.find((d) => d.weekday === weekday(now))
-  const doneToday = finished.some(
-    (s) => s.training_day === today?.id && s.date === localDate(now),
+  const done = program ? doneInWeek(program, data.sessions, mondayOf(now)) : new Set<number>()
+  const doneToday = data.sessions.some(
+    (s) => s.ended_at && s.training_day === today?.id && s.date === localDate(now),
   )
-  const monday = mondayOf(now)
-  const doneThisWeek = finished.filter((s) => s.date >= monday).length
 
   async function start(day: TrainingDay) {
     const startedAt = new Date()
@@ -71,119 +72,155 @@ export function Today() {
     await navigate(`/treino/${id}`)
   }
 
-  return (
-    <main className={page}>
-      <header>
-        <p className="text-sm text-muted">
-          {now.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' })}
-        </p>
-        <h1 className={title}>Hoje</h1>
-      </header>
+  const bar = program && program.days.length > 0 && (
+    <WeekBar
+      program={program}
+      done={done}
+      today={open ? (open.training_day ?? undefined) : doneToday ? undefined : today?.id}
+      onField
+    />
+  )
+  const others = program && !open && (
+    <OtherDays
+      days={program.days.map((day, i) => ({ day, tone: i % TONES })).filter(({ day }) => day !== today || doneToday)}
+      open={choosing}
+      onToggle={() => setChoosing(!choosing)}
+      onStart={start}
+    />
+  )
 
-      <section aria-label="Treino" className={card}>
+  return (
+    <main className="mx-auto max-w-md animate-enter">
+      <header className="flex flex-col gap-4.5 rounded-b-[28px] bg-field px-6 pt-4.5 pb-6 text-onfield">
+        <div className="flex items-center justify-between">
+          <p className="text-[17px] font-medium first-letter:uppercase">
+            {now.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' })}
+          </p>
+          <Link
+            to="/perfil"
+            aria-label="Perfil"
+            className="press flex size-11 items-center justify-center rounded-full bg-step font-bold uppercase"
+          >
+            {account.email.slice(0, 2)}
+          </Link>
+        </div>
+
         {open ? (
           <>
-            <h2 className="num text-2xl font-bold uppercase">{open.name}</h2>
-            <p className="text-sm text-muted">Treino por terminar · {shortDate(open.date)}</p>
-            <Link to={`/treino/${open.id}`} className={primary}>
+            <Title name={open.name} text={`Treino por terminar, de ${shortDate(open.date)}.`} />
+            {bar}
+            <Link to={`/treino/${open.id}`} className={act}>
               Continuar treino
             </Link>
           </>
-        ) : program ? (
+        ) : !program ? (
           <>
-            <h2 className="num text-2xl font-bold uppercase">{today?.name ?? 'Descanso'}</h2>
-            <p className="text-sm text-muted">
-              {program.name}
-              {today && (doneToday ? ' · Feito hoje' : ` · ${today.exercises.length} exercícios`)}
-            </p>
-            {today && !doneToday && (
-              <>
-                <DayPlan day={today} />
-                <button type="button" onClick={() => start(today)} className={primary}>
-                  Começar treino
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              aria-expanded={choosing}
-              onClick={() => setChoosing(!choosing)}
-              className={secondary}
-            >
-              Treinar outro dia
+            <Title name="Hoje" text="Ainda não tens um plano. Escolhe um e começa já." />
+            <Link to="/programas" className={act}>
+              Escolher plano
+            </Link>
+          </>
+        ) : today && !doneToday ? (
+          <>
+            <Title name={today.name} text={`${musclesText(today, data.exercises)} ${sizeOf(today)}.`} />
+            {bar}
+            <button type="button" onClick={() => start(today)} className={act}>
+              Começar treino
             </button>
-            {choosing && (
-              <ul className="flex flex-col gap-2">
-                {program.days
-                  .filter((day) => day !== today)
-                  .map((day) => (
-                    <li key={day.id}>
-                      <button
-                        type="button"
-                        onClick={() => start(day)}
-                        className="flex min-h-11 w-full items-center justify-between rounded-lg bg-ground px-4"
-                      >
-                        <span>{day.name}</span>
-                        <span className="text-sm text-muted">
-                          {day.weekday !== null && WEEKDAYS[day.weekday]}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-              </ul>
-            )}
+            {others}
           </>
         ) : (
           <>
-            <p>Ainda não tens um programa ativo.</p>
-            <Link to="/programas" className={primary}>
-              Escolher programa
-            </Link>
+            <Title
+              name={today?.name ?? 'Descanso'}
+              text={`${doneToday ? 'Feito hoje. ' : ''}${nextText(program, done, now)}`}
+            />
+            {bar}
+            {others}
           </>
         )}
-      </section>
+      </header>
 
-      {program && (
-        <section aria-label="Esta semana" className={card}>
-          <p className="text-sm text-muted">Treinos esta semana</p>
-          <p className="num text-4xl font-semibold">
-            {doneThisWeek} <span className="text-xl text-muted">/ {program.days.length}</span>
-          </p>
-          <Link to="/historico?ver=musculos" className={secondary}>
-            Volume por músculo
-          </Link>
-        </section>
-      )}
-
-      <Nutrition today={localDate(now)} />
-
-      {finished.length > 0 && (
-        <section aria-labelledby="history" className="flex flex-col gap-2">
-          <h2 id="history" className="font-semibold">
-            Histórico
-          </h2>
-          <HistoryLinks />
-          <ul className="flex flex-col divide-y divide-line">
-            {finished.slice(0, 5).map((session) => (
-              <li key={session.id}>
-                <Link
-                  to={`/treino/${session.id}`}
-                  className="flex min-h-12 items-center justify-between gap-3"
-                >
-                  <span>{session.name}</span>
-                  <span className="text-sm text-muted">
-                    {countSets(sets.filter((s) => s.session === session.id).length)} ·{' '}
-                    {shortDate(session.date)}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <SyncPanel />
+      <div className="flex flex-col gap-3.5 px-6 pt-4">
+        {today && !doneToday && !open && <DayPlan day={today} exercises={data.exercises} />}
+        <Nutrition today={localDate(now)} />
+        <SyncPanel />
+      </div>
     </main>
+  )
+}
+
+const sizeOf = (day: TrainingDay) =>
+  `${day.exercises.length} exercícios, ${countSets(day.exercises.reduce((sum, e) => sum + e.sets, 0))}`
+
+/** O que vem a seguir, para quem já treinou ou está a descansar. */
+function nextText(program: Program, done: Set<number>, now: Date): string {
+  const next = nextDay(program, done, weekday(now))
+  if (!next) return program.days.length ? 'Barra cheia: fizeste a semana toda.' : ''
+  const [name] = splitName(next.name)
+  if (next.weekday === null) return `A seguir: ${name}.`
+  const tomorrow = next.weekday === (weekday(now) + 1) % 7
+  return `A seguir: ${name}, ${tomorrow ? 'amanhã' : WEEKDAYS[next.weekday].toLowerCase()}.`
+}
+
+function Title({ name, text }: { name: string; text: ReactNode }) {
+  const [main, rest] = splitName(name)
+  const size = titleSize(main)
+  return (
+    <div>
+      <h1
+        className="leading-[0.9] font-bold tracking-[-0.045em] text-title"
+        // Num ecrã mais estreito do que 390 px, encolhe na mesma proporção.
+        style={{ fontSize: `min(${size}px, ${(size / 3.9).toFixed(1)}vw)` }}
+      >
+        {main}
+      </h1>
+      <p className="mt-5 text-lg leading-snug">
+        {rest && <span className="block font-bold first-letter:uppercase">{rest}</span>}
+        {text}
+      </p>
+    </div>
+  )
+}
+
+type OtherProps = {
+  days: { day: TrainingDay; tone: number }[]
+  open: boolean
+  onToggle: () => void
+  onStart: (day: TrainingDay) => void
+}
+
+function OtherDays({ days, open, onToggle, onStart }: OtherProps) {
+  if (!days.length) return null
+  return (
+    <div className="-mb-2 flex flex-col gap-2">
+      <button type="button" aria-expanded={open} onClick={onToggle} className={quiet}>
+        Treinar outro dia
+      </button>
+      {open && (
+        <ul className="flex animate-enter flex-col gap-2">
+          {days.map(({ day, tone }) => (
+            <li key={day.id}>
+              <button
+                type="button"
+                onClick={() => onStart(day)}
+                className="press flex min-h-14 w-full items-center gap-3.5 rounded-2xl bg-surface px-4 text-left text-[17px] font-bold text-ink"
+              >
+                <span
+                  aria-hidden="true"
+                  data-plate={tone}
+                  className="h-9 w-4 shrink-0 rounded-[5px] border-2 border-rim bg-hue"
+                />
+                <span className="flex-1">{day.name}</span>
+                <span className="text-[15px] font-normal text-soft">
+                  {day.weekday !== null && WEEKDAYS[day.weekday]}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 
@@ -194,20 +231,27 @@ function Nutrition({ today }: { today: string }) {
   if (!status?.phase || !status.target) return null
   return (
     <section aria-label="Metas de hoje" className={card}>
-      <p className="text-sm text-muted">{PHASES[status.phase.kind]}</p>
-      <p className="num text-2xl font-semibold">
-        {status.target.kcal} kcal{' '}
-        <span className="text-xl text-muted">· {status.target.protein_g} g de proteína</span>
-      </p>
-      <Link to="/corpo/fase" className={secondary}>
-        {status.due ? 'Rever as calorias' : 'Ver a fase'}
+      <Link to="/corpo/fase" className="press flex flex-wrap items-end gap-x-6 gap-y-3">
+        <p className="flex-1">
+          <span className="num block text-[28px] leading-none font-bold">{status.target.kcal}</span>
+          <span className="text-[15px] text-soft">kcal para hoje</span>
+        </p>
+        <p className="flex-1">
+          <span className="num block text-[28px] leading-none font-bold">
+            {status.target.protein_g} g
+          </span>
+          <span className="text-[15px] text-soft">proteína</span>
+        </p>
+        <span className="w-full font-bold underline underline-offset-4">
+          {status.due ? 'Rever as calorias' : `Ver a fase: ${PHASES[status.phase.kind].toLowerCase()}`}
+        </span>
       </Link>
     </section>
   )
 }
 
-/** Os exercícios de hoje, com a carga sugerida quando já há histórico. */
-function DayPlan({ day }: { day: TrainingDay }) {
+/** Os exercícios de hoje, com a carga sugerida e o que muda desde a última vez. */
+function DayPlan({ day, exercises }: { day: TrainingDay; exercises: Map<number, Exercise> }) {
   const { db } = useApp()
   const rows = useLiveQuery(
     () =>
@@ -215,37 +259,52 @@ function DayPlan({ day }: { day: TrainingDay }) {
         workoutItems(day.exercises, {}, []).map(async ({ exercise, plan }) => ({
           exercise,
           plan: plan!,
-          name: (await db.exercises.get(exercise))?.name ?? 'Exercício removido',
-          suggestion: (await suggestionFor(db, exercise, plan)).suggestion,
+          ...(await suggestionFor(db, exercise, plan)),
         })),
       ),
     [db, day],
   )
 
   return (
-    <ul aria-label="Exercícios de hoje" className="divide-y divide-line">
-      {rows?.map(({ exercise, plan, name, suggestion }) => (
-        <li key={exercise} className="flex items-center justify-between gap-3 py-2">
-          <Link to={`/exercicios/${exercise}/historico`} className="flex min-h-11 flex-1 flex-col">
-            <span>{name}</span>
-            <span className="text-sm text-muted">
-              {plan.sets} × {plan.rep_min}–{plan.rep_max}
-              {suggestion && suggestion.load > 0 && ` · ${ACTIONS[suggestion.action]}`}
-            </span>
-            {suggestion?.stalled && (
-              <span className="text-sm text-target">Reps a descer há 2 sessões</span>
-            )}
-          </Link>
-          {suggestion && suggestion.load > 0 && (
-            <span
-              className={`num shrink-0 text-xl font-semibold ${suggestion.action === 'up' ? 'text-accent' : ''}`}
-            >
-              {formatDecimal(suggestion.load)} kg
-            </span>
-          )}
-        </li>
-      ))}
-    </ul>
+    <section aria-labelledby="loads" className={card}>
+      <h2 id="loads" className={heading}>
+        As tuas cargas hoje
+      </h2>
+      <ul aria-label="Exercícios de hoje" className="-my-2 divide-y divide-line">
+        {rows?.map(({ exercise, plan, suggestion, last }) => {
+          const change = suggestion?.load ? suggestion.load - workingLoad(last) : 0
+          return (
+            <li key={exercise}>
+              <Link
+                to={`/exercicios/${exercise}/historico`}
+                className="flex min-h-12 items-baseline gap-2 py-3"
+              >
+                <span className="flex-1 leading-snug">
+                  {exercises.get(exercise)?.name ?? 'Exercício removido'}
+                  {suggestion?.stalled && (
+                    <span className="block text-[15px] text-soft">Reps a descer há 2 sessões</span>
+                  )}
+                </span>
+                {suggestion && suggestion.load > 0 ? (
+                  <>
+                    <span className="num shrink-0 text-[17px] font-bold">
+                      {formatDecimal(suggestion.load)} kg
+                    </span>
+                    <span className="num w-10 shrink-0 text-right text-[15px] text-soft">
+                      {change ? signed(change, 2) : 'igual'}
+                    </span>
+                  </>
+                ) : (
+                  <span className="num shrink-0 text-[15px] text-soft">
+                    {plan.sets} × {plan.rep_min}–{plan.rep_max}
+                  </span>
+                )}
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 
@@ -255,21 +314,26 @@ function SyncPanel() {
   const rejected = useLiveQuery(() => db.sets.where({ sync: 'rejected' }).toArray(), [db]) ?? []
 
   return (
-    <section aria-label="Sincronização" className={card}>
-      <p role="status">{STATUS_TEXT[status]}</p>
-      {unsynced > 0 && <p className="text-sm text-muted">Por enviar: {unsynced}</p>}
+    <section aria-label="Sincronização" className="px-1 text-[15px] text-soft">
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <p role="status">{STATUS_TEXT[status]}</p>
+        <button
+          type="button"
+          onClick={status === 'expired' ? login : syncNow}
+          className="min-h-11 underline underline-offset-4"
+        >
+          {status === 'expired' ? 'Entrar de novo' : 'Sincronizar agora'}
+        </button>
+      </div>
+      {unsynced > 0 && <p>Por enviar: {unsynced}</p>}
       {rejected.length > 0 && (
-        <Link to={`/treino/${rejected[0].session}`} className="min-h-11 text-accent underline">
+        <Link
+          to={`/treino/${rejected[0].session}`}
+          className="flex min-h-11 items-center font-bold text-alert underline"
+        >
           Recusado pelo servidor: {countSets(rejected.length)}. Corrigir.
         </Link>
       )}
-      <button
-        type="button"
-        onClick={status === 'expired' ? login : syncNow}
-        className={secondary}
-      >
-        {status === 'expired' ? 'Entrar de novo' : 'Sincronizar agora'}
-      </button>
     </section>
   )
 }

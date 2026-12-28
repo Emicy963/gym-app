@@ -7,11 +7,15 @@ import { SelectField } from '../components/SelectField'
 import { activateProgram, cloneTemplate } from '../db/catalog'
 import type { Program } from '../db/db'
 import { useApp } from '../lib/context'
+import { splitName } from '../lib/days'
 import { FOCUSES, LEVELS, WEEKDAYS } from '../lib/labels'
 import { useAction, useRemote } from '../lib/remote'
-import { card, page, primary, secondary, title } from '../lib/styles'
+import { card, heading, page, primary, secondary, title } from '../lib/styles'
+import { TONES } from '../lib/tones'
+import { countSets } from '../lib/workout'
 
 type Template = Program & { level: string; focus: string }
+type Names = Map<number, string>
 
 export function Programs() {
   const { db } = useApp()
@@ -24,65 +28,95 @@ export function Programs() {
   if (!data) return null
 
   const { names } = data
-  const programs = data.programs.toSorted(
-    (a, b) => Number(b.is_active) - Number(a.is_active) || a.name.localeCompare(b.name, 'pt'),
-  )
+  const active = data.programs.find((program) => program.is_active)
+  const others = data.programs
+    .filter((program) => program !== active)
+    .toSorted((a, b) => a.name.localeCompare(b.name, 'pt'))
 
   return (
     <main className={page}>
-      <h1 className={title}>Programas</h1>
-      <ErrorMessage error={error} />
-
-      {programs.map((program) => (
-        <section key={program.id} aria-label={program.name} className={card}>
-          <div className="flex items-start justify-between gap-3">
-            <h2 className="text-lg font-semibold">{program.name}</h2>
-            {program.is_active && <span className="shrink-0 text-sm text-accent">Ativo</span>}
-          </div>
-          <Days program={program} names={names} />
-          <div className="flex gap-2.5">
-            <Link to={`/programas/${program.id}`} className={`${secondary} flex-1`}>
-              Editar
-            </Link>
-            {!program.is_active && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => run(() => activateProgram(db, program.id))}
-                className={`${secondary} flex-1`}
-              >
-                Ativar
-              </button>
-            )}
-          </div>
+      {active ? (
+        <section aria-label={active.name} className="flex flex-col gap-4">
+          <header>
+            {/* Em título, um separador no início da linha lia-se mal. */}
+            <h1 className={title}>{active.name.replace(/ [·—] /g, ', ')}</h1>
+            <p className="mt-2 text-[17px] text-soft">Plano ativo</p>
+          </header>
+          <ErrorMessage error={error} />
+          <Days program={active} names={names} />
+          <Link to={`/programas/${active.id}`} className={secondary}>
+            Editar
+          </Link>
         </section>
-      ))}
-
-      <Link to="/programas/novo" className={programs.length ? secondary : primary}>
-        Criar programa
-      </Link>
-
-      <h2 className="num mt-3 text-2xl font-bold uppercase">Templates</h2>
-      <ErrorMessage error={templates.error} onRetry={templates.retry} />
-      {templates.data && (
-        <Templates
-          templates={templates.data}
-          names={names}
-          busy={busy}
-          onUse={async (id) => {
-            await run(() => cloneTemplate(db, id))
-            // O programa novo, ou o erro, aparece no topo.
-            window.scrollTo(0, 0)
-          }}
-        />
+      ) : (
+        <header>
+          <h1 className={title}>Plano</h1>
+          <p className="mt-2 text-lg text-soft">Escolhe um pronto, em baixo, ou cria o teu.</p>
+          <ErrorMessage error={error} />
+        </header>
       )}
+
+      {others.length > 0 && (
+        <section aria-labelledby="others" className="flex flex-col gap-3">
+          <h2 id="others" className={heading}>
+            Os teus outros planos
+          </h2>
+          {others.map((program) => (
+            <section key={program.id} aria-label={program.name} className={card}>
+              <h3 className="text-xl leading-tight font-bold">{program.name}</h3>
+              <DaysSummary program={program} names={names} />
+              <div className="grid grid-cols-2 gap-2.5">
+                <Link to={`/programas/${program.id}`} className={secondary}>
+                  Editar
+                </Link>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => run(() => activateProgram(db, program.id))}
+                  className={secondary}
+                >
+                  Ativar
+                </button>
+              </div>
+            </section>
+          ))}
+        </section>
+      )}
+
+      <section aria-labelledby="find" className="flex flex-col gap-3">
+        <h2 id="find" className={heading}>
+          Encontrar {active ? 'outro plano' : 'um plano'}
+        </h2>
+        <ErrorMessage error={templates.error} onRetry={templates.retry} />
+        {templates.data && (
+          <Templates
+            templates={templates.data}
+            names={names}
+            busy={busy}
+            onUse={async (id) => {
+              await run(() => cloneTemplate(db, id))
+              // O programa novo, ou o erro, aparece no topo.
+              window.scrollTo({ top: 0, behavior: 'smooth' })
+            }}
+          />
+        )}
+      </section>
+
+      <div className="grid grid-cols-2 gap-2.5">
+        <Link to="/programas/novo" className={secondary}>
+          Criar plano
+        </Link>
+        <Link to="/exercicios" className={secondary}>
+          Exercícios
+        </Link>
+      </div>
     </main>
   )
 }
 
 type TemplatesProps = {
   templates: Template[]
-  names: Map<number, string>
+  names: Names
   busy: boolean
   onUse: (id: number) => void
 }
@@ -95,7 +129,7 @@ function Templates({ templates, names, busy, onUse }: TemplatesProps) {
   const [level, setLevel] = useState('')
   const [days, setDays] = useState('')
   const [focus, setFocus] = useState('')
-  const [shown, setShown] = useState(PAGE)
+  const [shown, setShown] = useState(0)
   const order = Object.keys(LEVELS)
   const counts = [...new Set(templates.map((each) => each.days.length))].toSorted((a, b) => a - b)
   const found = templates
@@ -112,89 +146,139 @@ function Templates({ templates, names, busy, onUse }: TemplatesProps) {
 
   return (
     <>
-      <section aria-label="Encontrar um template" className={card}>
-        <div className="grid grid-cols-2 gap-3">
-          <SelectField
-            label="Experiência"
-            value={level}
-            onChange={(event) => setLevel(event.target.value)}
-            options={[ANY, ...Object.entries(LEVELS)]}
-          />
-          <SelectField
-            label="Dias por semana"
-            value={days}
-            onChange={(event) => setDays(event.target.value)}
-            options={[ANY, ...counts.map((n): [string, string] => [String(n), `${n} dias`])]}
-          />
-        </div>
+      <div className="grid grid-cols-2 gap-3">
         <SelectField
-          label="Foco"
-          value={focus}
-          onChange={(event) => setFocus(event.target.value)}
-          options={[ANY, ...Object.entries(FOCUSES)]}
+          label="Experiência"
+          value={level}
+          onChange={(event) => setLevel(event.target.value)}
+          options={[ANY, ...Object.entries(LEVELS)]}
         />
-        <p className="text-sm text-muted">
-          {found.length
-            ? `${found.length} de ${templates.length} templates. Treinas há menos de 6 meses? Escolhe Iniciante.`
-            : 'Nenhum junta estas escolhas. Experimenta outro foco ou outros dias.'}
-        </p>
-      </section>
+        <SelectField
+          label="Dias por semana"
+          value={days}
+          onChange={(event) => setDays(event.target.value)}
+          options={[ANY, ...counts.map((n): [string, string] => [String(n), `${n} dias`])]}
+        />
+      </div>
+      <SelectField
+        label="Foco"
+        value={focus}
+        onChange={(event) => setFocus(event.target.value)}
+        options={[ANY, ...Object.entries(FOCUSES)]}
+      />
+      <p className="text-[15px] text-soft">
+        {found.length
+          ? 'Treinas há menos de 6 meses? Escolhe Iniciante. Podes mudar tudo depois.'
+          : 'Nenhum junta estas escolhas. Experimenta outro foco ou outros dias.'}
+      </p>
       {found.slice(0, shown).map((template) => (
-        <section key={template.id} aria-label={`Template ${template.name}`} className={card}>
-          <h3 className="text-lg font-semibold">{template.name}</h3>
-          <p className="text-sm text-muted">
-            {[LEVELS[template.level], FOCUSES[template.focus]].filter(Boolean).join(' · ')}
-          </p>
-          <p className="text-sm text-soft">{template.description}</p>
-          <Days program={template} names={names} />
+        <section
+          key={template.id}
+          aria-label={`Template ${template.name}`}
+          className={`${card} animate-enter`}
+        >
+          <div>
+            <h3 className="text-xl leading-tight font-bold">{template.name}</h3>
+            <p className="text-[15px] text-soft">{FOCUSES[template.focus]}</p>
+          </div>
+          <p>{template.description}</p>
+          <DaysSummary program={template} names={names} />
           <button
             type="button"
             disabled={busy}
             onClick={() => onUse(template.id)}
             className={secondary}
           >
-            Usar este template
+            Usar este plano
           </button>
         </section>
       ))}
       {found.length > shown && (
-        <button type="button" onClick={() => setShown(shown + PAGE)} className={secondary}>
-          Mostrar mais
+        <button
+          type="button"
+          onClick={() => setShown(shown + PAGE)}
+          className={shown ? secondary : primary}
+        >
+          {shown ? 'Mostrar mais' : `Ver ${found.length === 1 ? '1 plano' : `${found.length} planos`}`}
         </button>
       )}
     </>
   )
 }
 
-function Days({ program, names }: { program: Program; names: Map<number, string> }) {
-  if (!program.days.length) return <p className="text-sm text-muted">Ainda sem dias de treino.</p>
+/** Os dias com o disco de cada um. Tocar num dia mostra os exercícios. */
+function Days({ program, names }: { program: Program; names: Names }) {
+  if (!program.days.length) return <p className="text-soft">Ainda sem dias de treino.</p>
+  return (
+    <ul>
+      {program.days.map((day, i) => {
+        const [name, rest] = splitName(day.name)
+        const sets = countSets(day.exercises.reduce((sum, each) => sum + each.sets, 0))
+        return (
+          <li key={day.id}>
+            <details>
+              <summary className="press flex min-h-17 cursor-pointer list-none items-center gap-4 [&::-webkit-details-marker]:hidden">
+                <span
+                  aria-hidden="true"
+                  data-plate={i % TONES}
+                  className="h-13.5 w-5.5 shrink-0 rounded-md border-2 border-rim bg-hue"
+                />
+                <span className="flex-1">
+                  <strong className="block text-[21px] leading-tight">{name}</strong>
+                  <span className="text-[15px] text-soft">
+                    {rest ? `${rest}, ` : ''}
+                    {day.exercises.length} exercícios, {sets}
+                  </span>
+                </span>
+                <span className="shrink-0 text-soft">
+                  {day.weekday !== null && WEEKDAYS[day.weekday]}
+                </span>
+              </summary>
+              <DayExercises day={day} names={names} />
+            </details>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/** Num plano que ainda não é o teu, basta uma linha até a abrires. */
+function DaysSummary({ program, names }: { program: Program; names: Names }) {
+  if (!program.days.length) return <p className="text-soft">Ainda sem dias de treino.</p>
   return (
     <details>
-      <summary className="min-h-11 cursor-pointer py-3 text-sm text-muted">
+      <summary className="min-h-11 cursor-pointer py-2.5 text-[15px] text-soft">
         {program.days.map((day) => day.name).join(', ')}
       </summary>
       <ul className="flex flex-col gap-4 pt-2">
         {program.days.map((day) => (
           <li key={day.id}>
-            <p className="font-semibold">
+            <p className="font-bold">
               {day.name}
               {day.weekday !== null && (
-                <span className="font-normal text-muted"> · {WEEKDAYS[day.weekday]}</span>
+                <span className="font-normal text-soft">, {WEEKDAYS[day.weekday].toLowerCase()}</span>
               )}
             </p>
-            <ul className="text-sm text-soft">
-              {day.exercises.map((planned, i) => (
-                <li key={i} className="flex justify-between gap-3 py-1">
-                  <span>{names.get(planned.exercise) ?? 'Exercício removido'}</span>
-                  <span className="num shrink-0 text-base">
-                    {planned.sets} × {planned.rep_min}–{planned.rep_max}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <DayExercises day={day} names={names} />
           </li>
         ))}
       </ul>
     </details>
+  )
+}
+
+function DayExercises({ day, names }: { day: Program['days'][number]; names: Names }) {
+  return (
+    <ul className="animate-enter pb-3">
+      {day.exercises.map((planned, i) => (
+        <li key={i} className="flex justify-between gap-3 py-1">
+          <span>{names.get(planned.exercise) ?? 'Exercício removido'}</span>
+          <span className="num shrink-0 font-bold">
+            {planned.sets} × {planned.rep_min}–{planned.rep_max}
+          </span>
+        </li>
+      ))}
+    </ul>
   )
 }

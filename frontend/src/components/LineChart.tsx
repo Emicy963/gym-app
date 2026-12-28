@@ -60,14 +60,14 @@ export function LineChart({ points, label, unit }: { points: Point[]; label: str
   return (
     <figure className="flex flex-col gap-2">
       <figcaption className="flex items-baseline justify-between gap-3">
-        <span className="text-sm text-muted">{label}</span>
-        <span className="text-sm text-muted">
-          <span className="num text-xl font-semibold text-ink">
+        <span className="text-[15px] text-soft">{label}</span>
+        <span className="text-[15px] text-soft">
+          <span className="num text-xl font-bold text-ink">
             {formatDecimal(points[current].value)} {unit}
-          </span>{' '}
+          </span>
           {points[current].trend != null &&
-            `· média ${formatDecimal(oneDecimal(points[current].trend))} `}
-          · {shortDate(points[current].date)}
+            `, média ${formatDecimal(oneDecimal(points[current].trend))}`}
+          , {shortDate(points[current].date)}
         </span>
       </figcaption>
       <svg
@@ -91,7 +91,7 @@ export function LineChart({ points, label, unit }: { points: Point[]; label: str
               x={LEFT - 8}
               y={y(tick) + 4}
               textAnchor="end"
-              className="num fill-muted text-[13px]"
+              className="num fill-soft text-[13px]"
             >
               {tick}
             </text>
@@ -107,26 +107,28 @@ export function LineChart({ points, label, unit }: { points: Point[]; label: str
         <polyline
           points={line.join(' ')}
           fill="none"
-          strokeWidth={2}
+          strokeWidth={4}
           strokeLinejoin="round"
           strokeLinecap="round"
-          className="stroke-target"
+          pathLength={1}
+          strokeDasharray="1 1"
+          className="animate-draw stroke-mark"
         />
         {smoothed &&
           points.map((point, i) => (
-            <circle key={point.id} cx={x(i)} cy={y(point.value)} r={2} className="fill-muted" />
+            <circle key={point.id} cx={x(i)} cy={y(point.value)} r={2} className="fill-soft" />
           ))}
         <circle
           cx={x(current)}
           cy={y(points[current].value)}
-          r={5}
-          strokeWidth={2}
-          className="fill-target stroke-surface"
+          r={6}
+          strokeWidth={3}
+          className="fill-hue stroke-mark"
         />
-        <text x={LEFT} y={HEIGHT - 5} className="fill-muted text-[11px]">
+        <text x={LEFT} y={HEIGHT - 5} className="fill-soft text-[13px]">
           {shortDate(points[0].date)}
         </text>
-        <text x={WIDTH - RIGHT} y={HEIGHT - 5} textAnchor="end" className="fill-muted text-[11px]">
+        <text x={WIDTH - RIGHT} y={HEIGHT - 5} textAnchor="end" className="fill-soft text-[13px]">
           {shortDate(points.at(-1)!.date)}
         </text>
       </svg>

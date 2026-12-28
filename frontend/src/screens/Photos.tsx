@@ -9,7 +9,7 @@ import { localDate, longDate } from '../lib/dates'
 import { POSES } from '../lib/labels'
 import { shrinkPhoto } from '../lib/photo'
 import { useAction, useRemote } from '../lib/remote'
-import { card, page, primary, quiet, secondary, title } from '../lib/styles'
+import { back, card, page, primary, quiet, secondary, title } from '../lib/styles'
 
 interface Photo {
   id: number
@@ -30,7 +30,7 @@ export function Photos() {
   return (
     <main className={page}>
       <header className="flex flex-col">
-        <Link to="/corpo" className="flex min-h-11 items-center self-start text-sm text-soft">
+        <Link to="/corpo" className={back}>
           ‹ Corpo
         </Link>
         <h1 className={title}>Fotos</h1>
@@ -70,7 +70,7 @@ function Compare({ photos, version, onChange }: CompareProps) {
             type="button"
             aria-pressed={each === pose}
             onClick={() => setPose(each)}
-            className={`${secondary} px-2 text-sm aria-pressed:border-accent aria-pressed:text-accent`}
+            className={`${secondary} px-2 aria-pressed:bg-ink aria-pressed:text-ground`}
           >
             {POSES[each]}
           </button>
@@ -126,12 +126,12 @@ function Side({ label, photo, options, version, onChange, onPick }: SideProps) {
           options={options}
         />
       ) : (
-        <p className="text-sm text-muted">{longDate(photo.date)}</p>
+        <p className="text-[15px] text-soft">{longDate(photo.date)}</p>
       )}
       <img
         src={`/api/v1/photos/${photo.id}/image/?v=${version}`}
         alt={name}
-        className="aspect-3/4 w-full rounded-lg border border-line bg-surface object-contain"
+        className="aspect-3/4 w-full rounded-2xl bg-surface object-contain"
       />
       <button
         type="button"
@@ -178,7 +178,7 @@ function Upload({ first, onChange }: { first: boolean; onChange: () => void }) {
 
   return (
     <form onSubmit={submit} aria-label="Juntar foto" className={card}>
-      <h2 className="font-semibold">Juntar foto</h2>
+      <h2 className="text-[22px] leading-tight font-bold">Juntar foto</h2>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Data" name="date" type="date" required max={today} defaultValue={today} />
         <SelectField label="Posição" name="pose" options={Object.entries(POSES)} />
@@ -189,23 +189,23 @@ function Upload({ first, onChange }: { first: boolean; onChange: () => void }) {
         type="file"
         accept="image/*"
         required
-        className="min-h-12 w-full text-sm text-muted file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-solid file:border-edge file:bg-transparent file:px-4 file:font-semibold file:text-ink"
+        className="min-h-12 w-full text-[15px] text-soft file:mr-3 file:min-h-11 file:rounded-xl file:border-2 file:border-solid file:border-ink file:bg-transparent file:px-4 file:font-bold file:text-ink"
       />
       {first && (
-        <label className="flex items-start gap-3 text-sm text-soft">
-          <input type="checkbox" name="consent" required className="size-6 shrink-0 accent-accent" />
+        <label className="flex items-start gap-3 text-[15px] text-soft">
+          <input type="checkbox" name="consent" required className="size-6 shrink-0 accent-mark" />
           <span>
             Autorizo a app a guardar as minhas fotos de progresso. Nenhum outro
             utilizador as pode ver, e posso apagá-las ou descarregá-las quando quiser.
           </span>
         </label>
       )}
-      <p className="text-xs text-muted">
+      <p className="text-sm text-soft">
         A foto é reduzida no telemóvel e segue sem a localização. Outra com a mesma data e posição
         substitui a que lá estava.
       </p>
       {unreadable && (
-        <p role="alert" className="text-sm text-accent">
+        <p role="alert" className="text-sm text-alert">
           Não foi possível abrir esta imagem. Experimenta uma foto em JPEG.
         </p>
       )}

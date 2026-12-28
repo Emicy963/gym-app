@@ -1,8 +1,10 @@
 import { type FormEvent, useState } from 'react'
 
 import { Field } from '../components/Field'
+import { Logo } from '../components/Logo'
 import type { Account } from '../lib/account'
 import { api, ApiError, type FieldErrors } from '../lib/api'
+import { primary, title } from '../lib/styles'
 
 type Props = { email?: string; onDone: (account: Account) => void; onCancel?: () => void }
 
@@ -34,8 +36,9 @@ export function AuthScreen({ email = '', onDone, onCancel }: Props) {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 px-5 py-8">
-      <h1 className="num text-4xl font-bold uppercase">{isNew ? 'Criar conta' : 'Entrar'}</h1>
+    <main className="mx-auto flex min-h-dvh max-w-sm animate-enter flex-col justify-center gap-6 px-6 py-8">
+      <Logo />
+      <h1 className={title}>{isNew ? 'Criar conta' : 'Entrar'}</h1>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <Field
           label="Email"
@@ -57,7 +60,7 @@ export function AuthScreen({ email = '', onDone, onCancel }: Props) {
         />
         {isNew && (
           <label className="flex items-start gap-3 py-2 text-sm">
-            <input type="checkbox" name="consent" required className="size-6 shrink-0 accent-accent" />
+            <input type="checkbox" name="consent" required className="size-6 shrink-0 accent-mark" />
             <span>
               Autorizo o tratamento dos meus dados de treino, corporais e de nutrição para usar a
               app. Posso exportá-los ou eliminar a conta quando quiser.
@@ -65,14 +68,14 @@ export function AuthScreen({ email = '', onDone, onCancel }: Props) {
           </label>
         )}
         {(errors.detail ?? errors.consent) && (
-          <p role="alert" className="text-sm text-accent">
+          <p role="alert" className="text-sm text-alert">
             {(errors.detail ?? errors.consent).join(' ')}
           </p>
         )}
         <button
           type="submit"
           disabled={busy}
-          className="min-h-13 rounded-lg bg-accent font-semibold text-ground disabled:opacity-60"
+          className={primary}
         >
           {isNew ? 'Criar conta' : 'Entrar'}
         </button>
@@ -83,12 +86,12 @@ export function AuthScreen({ email = '', onDone, onCancel }: Props) {
           setIsNew(!isNew)
           setErrors({})
         }}
-        className="min-h-11 text-sm text-muted underline"
+        className="min-h-11 text-[15px] text-soft underline"
       >
         {isNew ? 'Já tenho conta' : 'Ainda não tenho conta'}
       </button>
       {onCancel && (
-        <button type="button" onClick={onCancel} className="min-h-11 text-sm text-muted underline">
+        <button type="button" onClick={onCancel} className="min-h-11 text-[15px] text-soft underline">
           Continuar sem sincronizar
         </button>
       )}

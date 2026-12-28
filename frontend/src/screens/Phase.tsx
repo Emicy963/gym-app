@@ -25,7 +25,7 @@ import {
   weighingsFor,
 } from '../lib/nutrition'
 import { useRemote } from '../lib/remote'
-import { card, page, primary, quiet, secondary, title } from '../lib/styles'
+import { back, card, page, primary, quiet, secondary, title } from '../lib/styles'
 
 /** undefined = não é um número inteiro entre os limites. */
 function whole(text: FormDataEntryValue | null, min: number, max: number): number | undefined {
@@ -43,12 +43,12 @@ export function Phase() {
   return (
     <main className={page}>
       <header className="flex flex-col">
-        <Link to="/corpo" className="flex min-h-11 items-center self-start text-sm text-soft">
+        <Link to="/corpo" className={back}>
           ‹ Corpo
         </Link>
         <h1 className={title}>{phase ? PHASES[phase.kind] : 'Fase'}</h1>
         {phase && (
-          <p className="text-sm text-muted">
+          <p className="text-[15px] text-soft">
             Desde {longDate(phase.start_date)}
             {phase.end_date && `, até ${longDate(phase.end_date)}`}
           </p>
@@ -60,7 +60,7 @@ export function Phase() {
         <StartForm status={status} today={today} />
       )}
       <History status={status} />
-      <p className="text-xs text-muted">
+      <p className="text-sm text-soft">
         São estimativas para adultos saudáveis e não substituem um nutricionista.
       </p>
     </main>
@@ -87,7 +87,7 @@ function Current({ status, phase, target, today }: CurrentProps) {
     <>
       {status.due && <Review status={status} phase={phase} target={target} today={today} />}
       <section aria-label="Metas diárias" className={card}>
-        <p className="text-sm text-muted">Metas por dia</p>
+        <p className="text-[15px] text-soft">Metas por dia</p>
         <MacroList target={target} />
         <PaceText status={status} phase={phase} />
         {open === 'edit' ? (
@@ -119,8 +119,8 @@ function Review({ status, phase, target, today }: CurrentProps) {
   const { now, before, needed } = weighingsFor(status.weighings, today)
   return (
     <section aria-label="Revisão" className={card}>
-      <h2 className="font-semibold">Faltam pesagens para a revisão</h2>
-      <p className="text-sm text-soft">
+      <h2 className="text-[22px] leading-tight font-bold">Faltam pesagens para a revisão</h2>
+      <p className="text-[15px] text-soft">
         Preciso de {needed} nos últimos 7 dias e de {needed} na mesma semana, 14 dias antes. Tens{' '}
         {now} e {before}.
       </p>
@@ -152,7 +152,7 @@ function Proposal({ phase, target, today, pace }: ProposalProps) {
   if (!followed) {
     return (
       <section aria-label="Revisão" className={card}>
-        <h2 className="font-semibold">Revisão das calorias</h2>
+        <h2 className="text-[22px] leading-tight font-bold">Revisão das calorias</h2>
         <p>Nas últimas 2 semanas, cumpriste as {kcal} kcal na maioria dos dias?</p>
         <div className="grid grid-cols-2 gap-3">
           <button type="button" onClick={() => decide({ reason: 'not_followed' })} className={secondary}>
@@ -162,7 +162,7 @@ function Proposal({ phase, target, today, pace }: ProposalProps) {
             Sim
           </button>
         </div>
-        <p className="text-sm text-muted">
+        <p className="text-[15px] text-soft">
           Se não, a meta fica igual: o peso não diz nada sobre ela. Volto a ver daqui a 2 semanas.
         </p>
       </section>
@@ -170,14 +170,14 @@ function Proposal({ phase, target, today, pace }: ProposalProps) {
   }
   return (
     <section aria-label="Revisão" className={card}>
-      <h2 className="font-semibold">{reasonText(phase.kind, next.reason)}</h2>
-      <p className="text-sm text-soft">Mudou {signed(pace.change, 2)} kg por semana.</p>
-      <p className="num text-4xl font-semibold">
-        {changes && <span className="text-xl text-muted">{kcal} → </span>}
+      <h2 className="text-[22px] leading-tight font-bold">{reasonText(phase.kind, next.reason)}</h2>
+      <p className="text-[15px] text-soft">Mudou {signed(pace.change, 2)} kg por semana.</p>
+      <p className="num text-[44px] leading-none font-bold tracking-tight">
+        {changes && <span className="text-xl text-soft">{kcal} → </span>}
         {next.kcal} kcal
       </p>
       {changes && (
-        <p className="text-sm text-muted">
+        <p className="text-[15px] text-soft">
           Hidratos: {carbs_g} → {next.carbs_g} g. A proteína e a gordura ficam iguais.
         </p>
       )}
@@ -240,7 +240,7 @@ function EditForm({ phase, target, today, onClose }: EditProps) {
         <Field label="Proteína (g)" name="protein_g" inputMode="numeric" autoComplete="off" defaultValue={target.protein_g} errors={errors.protein_g} />
         <Field label="Gordura (g)" name="fat_g" inputMode="numeric" autoComplete="off" defaultValue={target.fat_g} errors={errors.fat_g} />
       </div>
-      <p className="text-sm text-muted">
+      <p className="text-[15px] text-soft">
         Os hidratos levam o resto das calorias. A próxima revisão passa para daqui a 2 semanas ou mais.
       </p>
       <button type="submit" className={primary}>
@@ -333,12 +333,12 @@ function StartFields({ status, today, athlete }: StartProps) {
         inputMode="numeric"
         autoComplete="off"
       />
-      <p className="text-sm text-muted">
+      <p className="text-[15px] text-soft">
         Se não souberes, a app estima pelo teu perfil. Só mudes o início se já comes assim desde esse
         dia: é a partir dele que o peso conta.
       </p>
       {problem && (
-        <p role="alert" className="text-sm text-accent">
+        <p role="alert" className="text-sm text-alert">
           {problem}
         </p>
       )}
@@ -355,10 +355,10 @@ function Missing({ fields, weighings, today }: MissingProps) {
   const recent = weekOf(weighings, today).length
   return (
     <section aria-label="O que falta" className={card}>
-      <h2 className="font-semibold">Antes de começar</h2>
+      <h2 className="text-[22px] leading-tight font-bold">Antes de começar</h2>
       {fields.length > 0 && (
         <>
-          <p className="text-sm text-soft">Falta no teu perfil: {fields.join(', ')}.</p>
+          <p className="text-[15px] text-soft">Falta no teu perfil: {fields.join(', ')}.</p>
           <Link to="/perfil" className={secondary}>
             Completar o perfil
           </Link>
@@ -366,7 +366,7 @@ function Missing({ fields, weighings, today }: MissingProps) {
       )}
       {recent < MIN_WEIGHINGS && (
         <>
-          <p className="text-sm text-soft">
+          <p className="text-[15px] text-soft">
             Preciso de {MIN_WEIGHINGS} pesagens nos últimos 7 dias. Tens {recent}.
           </p>
           <Link to="/corpo" className={secondary}>
@@ -382,7 +382,7 @@ function History({ status }: { status: NutritionStatus }) {
   if (!status.history.length) return null
   return (
     <section aria-labelledby="changes" className="flex flex-col gap-2">
-      <h2 id="changes" className="font-semibold">
+      <h2 id="changes" className="text-[22px] leading-tight font-bold">
         Histórico
       </h2>
       <ul className="divide-y divide-line">
@@ -390,15 +390,15 @@ function History({ status }: { status: NutritionStatus }) {
           <li key={target.id} className="flex items-center justify-between gap-3 py-3">
             <span className="flex flex-col">
               <span>{reasonText(phase.kind, target.reason)}</span>
-              <span className="text-sm text-muted">
-                {PHASES[phase.kind]} · {shortDate(target.date)}
+              <span className="text-[15px] text-soft">
+                {PHASES[phase.kind]}, {shortDate(target.date)}
                 {target.weekly_change_kg !== null &&
-                  ` · ${signed(target.weekly_change_kg, 2)} kg/semana`}
+                  `, ${signed(target.weekly_change_kg, 2)} kg/semana`}
               </span>
             </span>
             <span className="num shrink-0 text-right text-xl font-semibold">
               {target.kcal} kcal
-              {!target.accepted && <span className="block text-sm text-muted">Recusada</span>}
+              {!target.accepted && <span className="block text-[15px] text-soft">Recusada</span>}
             </span>
           </li>
         ))}

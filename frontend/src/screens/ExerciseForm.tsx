@@ -10,7 +10,7 @@ import { ApiError } from '../lib/api'
 import { useApp } from '../lib/context'
 import { EQUIPMENT, MUSCLES } from '../lib/labels'
 import { useAction } from '../lib/remote'
-import { page, primary, quiet, title } from '../lib/styles'
+import { back, page, primary, quiet, title } from '../lib/styles'
 
 export function ExerciseForm() {
   const { db } = useApp()
@@ -49,7 +49,7 @@ export function ExerciseForm() {
   return (
     <main className={page}>
       <header className="flex flex-col">
-        <Link to="/exercicios" className="inline-flex min-h-11 items-center text-sm text-soft">
+        <Link to="/exercicios" className={back}>
           ‹ Exercícios
         </Link>
         <h1 className={title}>{id ? 'Editar exercício' : 'Novo exercício'}</h1>
@@ -76,7 +76,7 @@ export function ExerciseForm() {
           options={Object.entries(EQUIPMENT)}
         />
         <fieldset>
-          <legend className="text-sm text-muted">Músculos secundários (opcional)</legend>
+          <legend className="text-[15px] text-soft">Músculos secundários (opcional)</legend>
           <div className="grid grid-cols-2 gap-x-3">
             {Object.entries(MUSCLES).map(([value, text]) => (
               <label key={value} className="flex min-h-11 items-center gap-2.5 text-sm">
@@ -85,7 +85,7 @@ export function ExerciseForm() {
                   name="secondary_muscles"
                   value={value}
                   defaultChecked={saved?.secondary_muscles.includes(value)}
-                  className="size-5 shrink-0 accent-accent"
+                  className="size-5 shrink-0 accent-mark"
                 />
                 {text}
               </label>

@@ -9,7 +9,7 @@ export function ErrorMessage({ error, onRetry }: Props) {
   if (!error) return null
   return (
     <div role="alert" className="flex flex-col items-start text-sm">
-      <p className="text-accent">{errorMessage(error)}</p>
+      <p className="text-alert">{errorMessage(error)}</p>
       {error instanceof ApiError && error.status === 401 && (
         <button type="button" onClick={login} className={quiet}>
           Entrar de novo

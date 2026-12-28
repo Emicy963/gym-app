@@ -22,11 +22,11 @@ export function SetDialog({ title, current, onPick, onRemove, onClose }: Props) 
       ref={dialog}
       onClose={onClose}
       aria-label={title}
-      className="mx-auto mt-auto mb-0 w-full max-w-md rounded-t-2xl border border-line bg-surface p-4.5 text-ink backdrop:bg-black/60"
+      className="sheet mx-auto mt-auto mb-0 w-full max-w-md rounded-t-[28px] bg-surface p-6 text-ink backdrop:bg-black/50"
     >
       <div className="flex flex-col gap-2.5">
         <div className="flex items-center justify-between">
-          <h2 className="num text-2xl font-bold uppercase">{title}</h2>
+          <h2 className="text-2xl font-bold">{title}</h2>
           <button type="button" onClick={() => dialog.current?.close()} className={quiet}>
             Cancelar
           </button>
@@ -37,17 +37,17 @@ export function SetDialog({ title, current, onPick, onRemove, onClose }: Props) 
             type="button"
             aria-pressed={current && type === current}
             onClick={() => onPick(type)}
-            className="flex min-h-14 flex-col justify-center rounded-lg border border-edge px-3.5 py-2.5 text-left aria-pressed:border-accent"
+            className="flex min-h-14 flex-col justify-center press rounded-2xl border border-edge px-4 py-2.5 text-left aria-pressed:border-3 aria-pressed:border-ink"
           >
-            <span className="font-semibold">{SET_TYPES[type].name}</span>
-            <span className="text-sm text-muted">{SET_TYPES[type].help}</span>
+            <span className="font-bold">{SET_TYPES[type].name}</span>
+            <span className="text-[15px] text-soft">{SET_TYPES[type].help}</span>
           </button>
         ))}
         {onRemove && (
           <button
             type="button"
             onClick={onRemove}
-            className="min-h-13 rounded-lg border border-edge font-semibold text-accent"
+            className="press min-h-13 rounded-2xl border-2 border-alert font-bold text-alert"
           >
             Remover esta série
           </button>

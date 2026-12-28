@@ -6,18 +6,26 @@ import { shortDate } from '../lib/dates'
 export function MacroList({ target }: { target: Macros }) {
   return (
     <>
-      <p className="num text-4xl font-semibold">{target.kcal} kcal</p>
-      <dl className="grid grid-cols-3 gap-3">
+      <p className="num text-[44px] leading-none font-bold tracking-tight">{target.kcal} kcal</p>
+      {/* A largura de cada parte é o seu peso nas calorias. */}
+      <dl className="flex gap-1.5">
         {(
           [
-            ['Proteína', target.protein_g],
-            ['Gordura', target.fat_g],
-            ['Hidratos', target.carbs_g],
+            ['Hidratos', target.carbs_g, 4, 2],
+            ['Proteína', target.protein_g, 4, 0],
+            ['Gordura', target.fat_g, 9, 1],
           ] as const
-        ).map(([name, grams]) => (
-          <div key={name} className="flex flex-col">
-            <dt className="text-sm text-muted">{name}</dt>
-            <dd className="num text-xl font-semibold">{grams} g</dd>
+        ).map(([name, grams, kcal, plate]) => (
+          <div key={name} className="flex min-w-17 flex-col-reverse" style={{ flexGrow: grams * kcal, flexBasis: 0 }}>
+            <dt className="text-[15px] text-soft">{name}</dt>
+            <dd className="num text-[22px] leading-tight font-bold">
+              <span
+                aria-hidden="true"
+                data-plate={plate}
+                className="mb-2 block h-4.5 origin-left animate-grow rounded-[5px] border-2 border-rim bg-hue"
+              />
+              {grams} g
+            </dd>
           </div>
         ))}
       </dl>
@@ -29,7 +37,7 @@ export function MacroList({ target }: { target: Macros }) {
 export function PaceText({ status, phase }: { status: NutritionStatus; phase: Phase }) {
   const { weight, pace, due, reviewOn } = status
   return (
-    <div className="text-sm text-muted">
+    <div className="text-[15px] text-soft">
       {weight !== null && (
         <p>
           Alvo: {signed((phase.rate_min * weight) / 100, 2)} a{' '}
