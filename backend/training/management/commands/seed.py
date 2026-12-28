@@ -102,61 +102,6 @@ EXERCISES = [
 # fmt: off
 TEMPLATES = [
     {
-        "name": "Upper, Lower e PPL · 5 dias",
-        "description": "Cada músculo 2 vezes por semana, com foco em peito superior, costas, "
-        "deltoide lateral e pernas.",
-        "level": "intermediate",
-        "focus": "v_taper",
-        "rir": (2, 1),
-        "days": [
-            ("Upper", 0, [
-                ("Supino inclinado com halteres", 3, 6, 10, 150),
-                ("Puxada com pegada larga", 3, 8, 12, 150),
-                ("Supino na máquina", 2, 8, 12, 120),
-                ("Remada sentada na polia", 3, 8, 12, 120),
-                ("Elevação lateral na polia", 3, 12, 20, 90),
-                ("Curl com halteres", 2, 8, 12, 90),
-                ("Extensão de tríceps na polia", 2, 10, 15, 90),
-            ]),
-            ("Lower · quadríceps", 1, [
-                ("Hack squat", 3, 6, 10, 180),
-                ("Peso morto romeno", 3, 8, 10, 180),
-                ("Prensa de pernas", 3, 10, 15, 150),
-                ("Extensão de pernas", 2, 12, 15, 90),
-                ("Flexão de pernas deitado", 3, 10, 15, 90),
-                ("Gémeos em pé na máquina", 3, 10, 15, 90),
-                ("Crunch na polia", 2, 10, 15, 60),
-            ]),
-            ("Push", 2, [
-                ("Supino inclinado no Smith", 3, 6, 10, 150),
-                ("Press de ombros com halteres", 2, 8, 12, 120),
-                ("Aberturas na polia de baixo para cima", 3, 10, 15, 90),
-                ("Elevação lateral com halteres", 4, 12, 20, 90),
-                ("Extensão de tríceps acima da cabeça na polia", 3, 10, 15, 90),
-                ("Fundos nas paralelas", 2, 8, 12, 120),
-            ]),
-            ("Pull", 3, [
-                ("Puxada com pegada neutra", 3, 8, 12, 150),
-                ("Remada com apoio no peito", 3, 8, 12, 150),
-                ("Remada com halter", 2, 10, 15, 120),
-                ("Pullover na polia", 2, 12, 15, 90),
-                ("Face pull", 3, 12, 20, 90),
-                ("Elevação lateral na polia", 3, 12, 20, 90),
-                ("Curl inclinado com halteres", 3, 8, 12, 90),
-                ("Curl martelo", 2, 10, 15, 90),
-            ]),
-            ("Legs · posteriores e glúteos", 4, [
-                ("Agachamento búlgaro", 3, 8, 12, 120),
-                ("Flexão de pernas deitado", 3, 10, 12, 90),
-                ("Hip thrust", 3, 8, 12, 120),
-                ("Prensa de pernas com pés altos", 2, 10, 15, 150),
-                ("Extensão de pernas", 2, 12, 20, 90),
-                ("Gémeos sentado", 3, 12, 20, 90),
-                ("Crunch na polia", 2, 10, 15, 60),
-            ]),
-        ],
-    },
-    {
         "name": "Alto volume · 5 dias",
         "description": "Mais séries por músculo, a 2 repetições da falha. A última série vai a 1.",
         "level": "advanced",

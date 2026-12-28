@@ -1,6 +1,8 @@
 from collections import Counter
+from importlib import import_module
 
 import pytest
+from django.apps import apps
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.db.models import Count
@@ -206,7 +208,7 @@ def test_seed_is_complete_and_repeatable(db):
     assert Exercise.objects.get(name="Hip thrust").is_archived
     assert Exercise.objects.count() >= 60
     templates = Program.objects.filter(owner=None)
-    assert templates.count() == 67
+    assert templates.count() == 66
     assert not templates.filter(level="").exists() and not templates.filter(focus="").exists()
     for item in PlannedExercise.objects.all():
         # As ligações e as restrições já foram verificadas pela base de dados, ao gravar.
@@ -269,3 +271,13 @@ def test_templates_say_who_they_are_for_and_clones_do_not(client):
     assert (listed["level"], listed["focus"]) == ("beginner", "glutes")
     clone = client.post(reverse("template-clone", args=[template.pk])).json()
     assert "level" not in clone
+
+
+def test_removing_the_repeated_template_keeps_athletes_copies(ana):
+    name = "Upper, Lower e PPL · 5 dias"
+    Program.objects.create(name=name)
+    copy = Program.objects.create(owner=ana, name=name)
+    other = Program.objects.create(name="Outro")
+    import_module("training.migrations.0007_remove_repeated_template").remove(apps, None)
+    assert set(Program.objects.filter(pk__in=[copy.pk, other.pk])) == {copy, other}
+    assert not Program.objects.filter(owner=None, name=name).exists()
