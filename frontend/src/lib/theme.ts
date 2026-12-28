@@ -6,7 +6,7 @@ const KEY = 'theme'
 const dark = matchMedia('(prefers-color-scheme: dark)')
 /** Só para a barra de estado do telemóvel, que não lê o CSS. Os mesmos valores do index.css. */
 const GROUNDS = { light: '#e9ebf4', dark: '#0d0f1a' }
-const HUES = ['#9478ff', '#5b9bff', '#c8f031', '#35d07f', '#0d0f1a', '#ffb020', '#ff7ab6']
+export const HUES = ['#9478ff', '#5b9bff', '#c8f031', '#35d07f', '#0d0f1a', '#ffb020', '#ff7ab6']
 /** As mesmas, sobre fundo escuro: aí o disco preto é branco. */
 export const HUES_ON_NIGHT = HUES.with(4, '#f3f4fa')
 let field: number | undefined

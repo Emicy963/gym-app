@@ -14,7 +14,7 @@
 - Claro ou escuro segue o telemóvel, ou fica fixo no Perfil (`localStorage`, por aparelho). `frontend/public/theme.js` repete essa escolha antes do primeiro desenho: mudar os dois.
 - O registo mostra uma série de cada vez (`components/SetPanel.tsx`), já preenchida (`defaultReps`, em `lib/workout.ts`), e o descanso ocupa o ecrã (`components/Rest.tsx`). Terminar leva a `/treino/:id/feito`.
 - Tutorial de quem é novo em `components/Tip.tsx`: um balão por passo, encostado ao botão a tocar. Desaparece com o primeiro treino terminado, ou ao saltar (`meta` do Dexie, por aparelho). O resumo fica em Perfil, "Como usar a app".
-- A imagem para partilhar desenha-se no telemóvel (`lib/share.ts`), para sair sem rede.
+- As imagens para partilhar (`/treino/:id/partilhar`) desenham-se no telemóvel (`lib/share.ts`), para sair sem rede. São 4 formas em 4 fundos (cor, escuro, foto e autocolante transparente), e nem a imagem nem a foto se guardam ou chegam ao servidor. O site não pode escolher a app que recebe a imagem: abre a partilha do telemóvel.
 - A app chama-se **Sópeso** (com acento; `sopeso` em endereços e ficheiros). O logo, em todos os formatos, sai de `identidade-visual/logo/gerar.cjs`. O endereço é `sopeso.vercel.app`; `gym-app-emicy.vercel.app` continua a funcionar, para quem já tinha a app instalada. O repositório e o serviço no Render continuam `gym-app`: ninguém os vê.
 - Menu: Hoje, Plano, Progresso, Corpo. O Perfil abre-se em Hoje; os exercícios, em Plano; o histórico, em Progresso.
 - Volume em `frontend/src/lib/volume.ts`: semana de segunda a domingo, comparada com o que o programa ativo pede. Mostra-se em `/historico` e em `/historico?ver=musculos`.

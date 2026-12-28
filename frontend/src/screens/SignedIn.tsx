@@ -17,6 +17,7 @@ import { History } from './History'
 import { Phase } from './Phase'
 import { Photos } from './Photos'
 import { Profile } from './Profile'
+import { Share } from './Share'
 import { ProgramEditor } from './ProgramEditor'
 import { Programs } from './Programs'
 import { Today } from './Today'
@@ -38,6 +39,7 @@ const router = createBrowserRouter([
   { path: '/corpo/fotos', element: <Photos /> },
   { path: '/treino/:sessionId', element: <Workout /> },
   { path: '/treino/:sessionId/feito', element: <Finished /> },
+  { path: '/treino/:sessionId/partilhar', element: <Share /> },
   { path: '/programas/novo', element: <ProgramEditor /> },
   { path: '/programas/:programId', element: <ProgramEditor /> },
   { path: '/exercicios/novo', element: <ExerciseForm /> },

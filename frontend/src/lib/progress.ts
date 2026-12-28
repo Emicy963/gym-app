@@ -4,6 +4,13 @@ import { oneRepMax } from './progression'
 
 const topLoad = (sets: SetLog[]) => Math.max(...sets.map((set) => set.load_kg))
 
+/** A série mais pesada; com a mesma carga, a de mais reps. undefined se foi tudo sem carga. */
+export const heaviest = (sets: SetLog[]) =>
+  sets
+    .filter((set) => set.load_kg > 0)
+    .toSorted((a, b) => b.load_kg - a.load_kg || b.reps - a.reps)
+    .at(0)
+
 export interface LoadProgress {
   exercise: number
   /** A carga mais alta de cada treino, da mais antiga para a mais recente. */

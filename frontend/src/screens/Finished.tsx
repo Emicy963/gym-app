@@ -1,5 +1,4 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 
 import { Tip } from '../components/Tip'
@@ -7,15 +6,13 @@ import { WeekBar } from '../components/WeekBar'
 import { trainingHistory } from '../db/queries'
 import { useApp } from '../lib/context'
 import { mondayOf, weekday } from '../lib/dates'
-import { doneInWeek, nextDay, plateLetters, splitName, toneOf } from '../lib/days'
+import { doneInWeek, nextDay, splitName, toneOf } from '../lib/days'
 import { formatDecimal } from '../lib/decimal'
 import { groupHistory } from '../lib/history'
 import { WEEKDAYS } from '../lib/labels'
 import { summarize } from '../lib/progress'
-import { drawBar, shareImage } from '../lib/share'
 import { card, primary } from '../lib/styles'
-import { HUES_ON_NIGHT, useTone } from '../lib/theme'
-import { TONES } from '../lib/tones'
+import { useTone } from '../lib/theme'
 
 const LEFT = ['', 'Falta um treino', 'Faltam dois', 'Faltam três', 'Faltam quatro', 'Faltam cinco']
 
@@ -23,7 +20,6 @@ const LEFT = ['', 'Falta um treino', 'Faltam dois', 'Faltam três', 'Faltam quat
 export function Finished() {
   const { db } = useApp()
   const { sessionId = '' } = useParams()
-  const [problem, setProblem] = useState(false)
   const data = useLiveQuery(async () => {
     const [history, programs, exercises] = await Promise.all([
       trainingHistory(db),
@@ -53,23 +49,6 @@ export function Finished() {
   const left = program ? program.days.length - done.size : 0
   const title = !program ? 'Treino feito.' : left ? 'Mais um disco na barra.' : 'Barra cheia.'
   const next = program && nextDay(program, done, weekday(date))
-
-  async function share() {
-    setProblem(false)
-    const { days } = program!
-    const letters = plateLetters(days.map((day) => day.name))
-    const plates = days.map((day, i) => ({
-      letter: letters[i],
-      color: done.has(day.id) ? HUES_ON_NIGHT[i % TONES] : undefined,
-    }))
-    try {
-      await shareImage(
-        await drawBar(title, `${done.size} de ${days.length} treinos esta semana`, plates),
-      )
-    } catch {
-      setProblem(true)
-    }
-  }
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-5 px-6 pt-7 pb-6">
@@ -118,16 +97,9 @@ export function Finished() {
         tua evolução.
       </Tip>
       <div className="mt-auto flex flex-col gap-2 pt-2">
-        {problem && (
-          <p role="alert" className="text-center text-alert">
-            Não foi possível criar a imagem.
-          </p>
-        )}
-        {program && (
-          <button type="button" onClick={share} className={primary}>
-            Partilhar a barra
-          </button>
-        )}
+        <Link to={`/treino/${session.id}/partilhar`} className={primary}>
+          Partilhar o treino
+        </Link>
         <Link
           to="/"
           replace

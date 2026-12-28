@@ -80,8 +80,20 @@ test('treinar sem rede, fechar a app e sincronizar depois', async ({ page, conte
   await expect(page.getByRole('img', { name: '1 de 5 treinos feitos esta semana' })).toBeVisible()
   // A imagem para partilhar faz-se no telemóvel, por isso também sai sem rede.
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Partilhar a barra' }).click()
-  expect((await download).suggestedFilename()).toBe('a-minha-barra.png')
+  await page.getByRole('link', { name: 'Partilhar o treino' }).click()
+  for (const form of ['Treino feito', 'Em coluna', 'Carga']) {
+    await page.getByRole('button', { name: form }).click()
+    for (const ground of ['Cor', 'Escuro', 'Autocolante']) {
+      await page.getByRole('button', { name: ground, exact: true }).click()
+      await expect(page.getByRole('img', { name: `Imagem para partilhar: ${form}` })).toBeVisible()
+    }
+  }
+  await page.getByRole('button', { name: 'Foto', exact: true }).click()
+  await page.getByLabel('Escolher foto').setInputFiles('public/icon-512.png')
+  await expect(page.getByRole('img', { name: 'Imagem para partilhar: Carga' })).toBeVisible()
+  await page.getByRole('link', { name: 'Guardar imagem' }).click()
+  expect((await download).suggestedFilename()).toBe('sopeso.jpg')
+  await page.getByRole('button', { name: '‹ Voltar' }).click()
   await page.getByRole('link', { name: 'Voltar a Hoje' }).click()
   await expect(page.getByText(/Por enviar: 3/)).toBeVisible()
 
@@ -266,6 +278,16 @@ test('a sugestão sobe a carga no treino seguinte, sem rede, e o histórico most
   await expect(page.getByRole('list', { name: 'Exercícios' })).toContainText('60 kg × 12')
   await views.getByRole('link', { name: 'Treinos' }).click()
   await expect(page.getByRole('list', { name: 'Treinos' }).getByRole('link')).toHaveCount(1)
+
+  // Com a carga a subir em dois treinos, já há evolução para partilhar.
+  await page.getByRole('link', { name: 'Hoje' }).click()
+  await page.getByRole('link', { name: 'Continuar treino' }).click()
+  await logSet(page, 1, '62,5', '10')
+  await page.getByRole('button', { name: 'Terminar' }).first().click()
+  await page.getByRole('link', { name: 'Voltar a Hoje' }).click()
+  await page.getByRole('link', { name: 'Progresso' }).click()
+  await page.getByRole('link', { name: 'Partilhar a evolução' }).click()
+  await expect(page.getByRole('img', { name: 'Imagem para partilhar: Evolução' })).toBeVisible()
 })
 
 test('escolher top set no editor grava a descida do back-off', async ({ page }) => {

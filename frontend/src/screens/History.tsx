@@ -214,6 +214,14 @@ function Overview(props: ListProps) {
               options={loads.map(({ exercise }): [string, string] => [String(exercise), nameOf(exercise)])}
             />
           )}
+          {shown.gain > 0 && (
+            <Link
+              to={`/treino/${history[0].session.id}/partilhar?forma=evolucao&exercicio=${shown.exercise}`}
+              className={secondary}
+            >
+              Partilhar a evolução
+            </Link>
+          )}
         </section>
       )}
 
