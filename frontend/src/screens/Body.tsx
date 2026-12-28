@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 
 import { Field } from '../components/Field'
 import { LineChart } from '../components/LineChart'
-import { MacroList, PaceText } from '../components/Nutrition'
+import { MacroList, PaceText, PhaseLinks } from '../components/Nutrition'
 import { SelectField } from '../components/SelectField'
 import { type BodyMetric, type Measure, MEASURES, type Measures } from '../db/db'
 import { bodyHistory, nutritionStatus } from '../db/queries'
@@ -139,12 +139,16 @@ function PhaseCard({ today }: { today: string }) {
         </>
       ) : (
         <p className="text-[15px] text-soft">
-          Escolhe construção, definição ou manutenção e a app calcula as tuas metas.
+          Estás a ganhar músculo ou a perder gordura? Escolhe e a app calcula as tuas metas.
         </p>
       )}
-      <Link to="/corpo/fase" className={due ? primary : secondary}>
-        {due ? 'Rever as calorias' : phase ? 'Ver a fase' : 'Escolher fase'}
-      </Link>
+      {phase ? (
+        <Link to="/corpo/fase" className={due ? primary : secondary}>
+          {due ? 'Rever as calorias' : 'Ver ou mudar de fase'}
+        </Link>
+      ) : (
+        <PhaseLinks />
+      )}
     </section>
   )
 }

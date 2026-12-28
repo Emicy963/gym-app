@@ -1,7 +1,24 @@
+import { Link } from 'react-router'
+
 import type { Macros, Phase } from '../db/db'
 import type { NutritionStatus } from '../db/queries'
 import { signed } from '../lib/body'
 import { shortDate } from '../lib/dates'
+import { PHASES } from '../lib/labels'
+import { secondary } from '../lib/styles'
+
+/** A escolha rápida: abre o ecrã da fase já no tipo certo. */
+export function PhaseLinks() {
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      {(['bulk', 'cut'] as const).map((kind) => (
+        <Link key={kind} to={`/corpo/fase?tipo=${kind}`} className={secondary}>
+          {PHASES[kind]}
+        </Link>
+      ))}
+    </div>
+  )
+}
 
 export function MacroList({ target }: { target: Macros }) {
   return (

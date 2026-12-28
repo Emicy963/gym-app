@@ -366,7 +366,7 @@ test('começar uma fase e aceitar uma revisão sem rede', async ({ page, context
   await expect(page.getByText('Perfil guardado.')).toBeVisible()
 
   await page.getByRole('link', { name: 'Corpo' }).click()
-  await page.getByRole('link', { name: 'Escolher fase' }).click()
+  await page.getByRole('link', { name: 'Bulking' }).click()
   await expect(page.getByText('Preciso de 3 pesagens nos últimos 7 dias. Tens 0.')).toBeVisible()
   await page.getByRole('link', { name: 'Registar o peso' }).click()
 
@@ -385,8 +385,10 @@ test('começar uma fase e aceitar uma revisão sem rede', async ({ page, context
     await expect(page.getByRole('button', { name: 'Guardar alterações' })).toBeVisible()
   }
 
-  await page.getByRole('link', { name: 'Escolher fase' }).click()
-  await page.getByLabel('Fase', { exact: true }).selectOption('bulk')
+  // O botão escolhido em Corpo já vem marcado.
+  await page.getByRole('link', { name: 'Cutting' }).click()
+  await expect(page.getByRole('button', { name: /^Cutting/ })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: /^Bulking/ }).click()
   await page.getByLabel('Início').fill(back(21))
   await page.getByLabel(/^Calorias que te mantêm/).fill('2850')
   await page.getByRole('button', { name: 'Calcular e começar' }).click()
@@ -407,6 +409,13 @@ test('começar uma fase e aceitar uma revisão sem rede', async ({ page, context
   await page.getByRole('button', { name: 'Sincronizar agora' }).click()
   await expect(page.getByText('Sincronizado')).toBeVisible()
   await expect(page.getByText(/Por enviar|Recusado/)).toBeHidden()
+
+  // Mudar de fase a meio: propõe a contrária e fica ativa a nova.
+  await page.getByRole('link', { name: /Bulking: ver ou mudar/ }).click()
+  await page.getByRole('button', { name: 'Mudar de fase' }).click()
+  await page.getByLabel(/^Calorias que te mantêm/).fill('2850')
+  await page.getByRole('button', { name: 'Calcular e começar' }).click()
+  await expect(page.getByRole('heading', { name: 'Cutting', level: 1 })).toBeVisible()
 })
 
 test('encontrar um template pela experiência, pelos dias e pelo foco', async ({ page }) => {

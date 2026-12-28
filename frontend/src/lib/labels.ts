@@ -73,9 +73,15 @@ export const MEASURE_NAMES: Record<Measure, string> = {
 export const POSES: Record<string, string> = { front: 'Frente', side: 'Lado', back: 'Costas' }
 
 export const PHASES: Record<PhaseKind, string> = {
-  bulk: 'Construção',
-  cut: 'Definição',
+  bulk: 'Bulking',
+  cut: 'Cutting',
   maintenance: 'Manutenção',
+}
+
+export const PHASE_HINTS: Record<PhaseKind, string> = {
+  bulk: 'Ganhar músculo. Comes cerca de 10% acima do que gastas.',
+  cut: 'Perder gordura. Comes cerca de 20% abaixo do que gastas, com mais proteína.',
+  maintenance: 'Ficar no mesmo peso. Comes o que gastas.',
 }
 
 const OFF_PACE: Record<PhaseKind, Record<'below' | 'above', string>> = {

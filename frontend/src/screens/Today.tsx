@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { type ReactNode, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
+import { PhaseLinks } from '../components/Nutrition'
 import { WeekBar } from '../components/WeekBar'
 import type { Exercise, Program, TrainingDay } from '../db/db'
 import { nutritionStatus, suggestionFor } from '../db/queries'
@@ -224,11 +225,22 @@ function OtherDays({ days, open, onToggle, onStart }: OtherProps) {
   )
 }
 
-/** As metas do dia. Sem fase em curso, não ocupa espaço. */
+/** As metas do dia ou, sem fase em curso, a escolha entre bulking e cutting. */
 function Nutrition({ today }: { today: string }) {
   const { db } = useApp()
   const status = useLiveQuery(() => nutritionStatus(db, today), [db, today])
-  if (!status?.phase || !status.target) return null
+  if (!status) return null
+  if (!status.phase || !status.target) {
+    return (
+      <section aria-labelledby="phase" className={card}>
+        <h2 id="phase" className={heading}>
+          Bulking ou cutting?
+        </h2>
+        <p className="text-[15px] text-soft">Escolhe e a app calcula as tuas calorias e proteína.</p>
+        <PhaseLinks />
+      </section>
+    )
+  }
   return (
     <section aria-label="Metas de hoje" className={card}>
       <Link to="/corpo/fase" className="press flex flex-wrap items-end gap-x-6 gap-y-3">
@@ -243,7 +255,7 @@ function Nutrition({ today }: { today: string }) {
           <span className="text-[15px] text-soft">proteína</span>
         </p>
         <span className="w-full font-bold underline underline-offset-4">
-          {status.due ? 'Rever as calorias' : `Ver a fase: ${PHASES[status.phase.kind].toLowerCase()}`}
+          {status.due ? 'Rever as calorias' : `${PHASES[status.phase.kind]}: ver ou mudar`}
         </span>
       </Link>
     </section>

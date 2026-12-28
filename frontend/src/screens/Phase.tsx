@@ -1,18 +1,17 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { type FormEvent, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Field } from '../components/Field'
 import { MacroList, PaceText } from '../components/Nutrition'
-import { SelectField } from '../components/SelectField'
 import type { NutritionTarget, Phase as PhaseRow, PhaseKind } from '../db/db'
 import { type NutritionStatus, nutritionStatus } from '../db/queries'
 import { addTarget, endPhase, startPhase } from '../db/records'
 import { MIN_WEIGHINGS, signed, weekAverage, weekOf, type Weighing } from '../lib/body'
 import { useApp } from '../lib/context'
 import { addDays, localDate, longDate, shortDate } from '../lib/dates'
-import { PHASES, reasonText } from '../lib/labels'
+import { PHASE_HINTS, PHASES, reasonText } from '../lib/labels'
 import {
   ADULT,
   ageOn,
@@ -102,7 +101,7 @@ function Current({ status, phase, target, today }: CurrentProps) {
         <StartForm status={status} today={today} />
       ) : (
         <button type="button" onClick={() => setOpen('change')} className={secondary}>
-          Começar outra fase
+          Mudar de fase
         </button>
       )}
       <button type="button" onClick={finish} className={quiet}>
@@ -263,7 +262,12 @@ type StartProps = { status: NutritionStatus; today: string; athlete: Athlete }
 
 function StartFields({ status, today, athlete }: StartProps) {
   const { db } = useApp()
-  const [kind, setKind] = useState<PhaseKind>('bulk')
+  const [params, setParams] = useSearchParams()
+  const asked = params.get('tipo')
+  // Ao mudar de fase, propõe a contrária.
+  const [kind, setKind] = useState<PhaseKind>(
+    asked === 'bulk' || asked === 'cut' ? asked : status.phase?.kind === 'bulk' ? 'cut' : 'bulk',
+  )
   const [problem, setProblem] = useState<string>()
   const weight = weekAverage(status.weighings, today)
   const minor = athlete.birth_date && ageOn(athlete.birth_date, today) < ADULT
@@ -289,6 +293,7 @@ function StartFields({ status, today, athlete }: StartProps) {
       setProblem('Falta o nível de atividade no Perfil, ou então as calorias que te mantêm o peso.')
       return
     }
+    setParams({}, { replace: true })
     const start_date = String(form.get('start_date'))
     const { rate_min, rate_max, resting_kcal, ...macros } = planPhase(
       kind,
@@ -309,12 +314,21 @@ function StartFields({ status, today, athlete }: StartProps) {
 
   return (
     <form onSubmit={submit} aria-label="Começar uma fase" className={card}>
-      <SelectField
-        label="Fase"
-        value={kind}
-        onChange={(event) => setKind(event.target.value as PhaseKind)}
-        options={Object.entries(PHASES)}
-      />
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1.5 text-[15px] text-soft">Fase</legend>
+        {(Object.keys(PHASES) as PhaseKind[]).map((value) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={kind === value}
+            onClick={() => setKind(value)}
+            className="press rounded-2xl border border-edge px-4 py-3 text-left aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground"
+          >
+            <span className="block text-lg font-bold">{PHASES[value]}</span>
+            <span className="text-[15px]">{PHASE_HINTS[value]}</span>
+          </button>
+        ))}
+      </fieldset>
       <div className="grid grid-cols-2 items-end gap-3">
         <Field
           label="Início"
