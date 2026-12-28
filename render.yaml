@@ -12,7 +12,8 @@ services:
       - key: DJANGO_ALLOWED_HOSTS
         value: gym-app-emicy.onrender.com
       - key: DJANGO_TRUSTED_ORIGINS
-        value: https://gym-app-emicy.vercel.app
+        # Separados por espaço. O segundo é o endereço antigo, para quem já tinha a app instalada.
+        value: https://sopeso.vercel.app https://gym-app-emicy.vercel.app
       # A menos é seguro: o limite de tentativas passa a ser partilhado, mas não se contorna.
       - key: DJANGO_NUM_PROXIES
         value: "1"

@@ -14,7 +14,7 @@
 - Claro ou escuro segue o telemóvel, ou fica fixo no Perfil (`localStorage`, por aparelho). `frontend/public/theme.js` repete essa escolha antes do primeiro desenho: mudar os dois.
 - O registo mostra uma série de cada vez (`components/SetPanel.tsx`), já preenchida (`defaultReps`, em `lib/workout.ts`), e o descanso ocupa o ecrã (`components/Rest.tsx`). Terminar leva a `/treino/:id/feito`.
 - A imagem para partilhar desenha-se no telemóvel (`lib/share.ts`), para sair sem rede.
-- A app chama-se **Sópeso** (com acento; `sopeso` em endereços e ficheiros). O logo, em todos os formatos, sai de `identidade-visual/logo/gerar.cjs`. O repositório e os endereços continuam `gym-app`: mudar o domínio obrigava a instalar a app de novo.
+- A app chama-se **Sópeso** (com acento; `sopeso` em endereços e ficheiros). O logo, em todos os formatos, sai de `identidade-visual/logo/gerar.cjs`. O endereço é `sopeso.vercel.app`; `gym-app-emicy.vercel.app` continua a funcionar, para quem já tinha a app instalada. O repositório e o serviço no Render continuam `gym-app`: ninguém os vê.
 - Menu: Hoje, Plano, Progresso, Corpo. O Perfil abre-se em Hoje; os exercícios, em Plano; o histórico, em Progresso.
 - Volume em `frontend/src/lib/volume.ts`: semana de segunda a domingo, comparada com o que o programa ativo pede. Mostra-se em `/historico` e em `/historico?ver=musculos`.
 - Medições (`BodyMetric`, app `body`) seguem no `sync/` e gravam-se com `saveMetrics` (`db/records.ts`). O cálculo da média de 7 dias está em `frontend/src/lib/body.ts` e exige 3 pesagens.
