@@ -21,6 +21,7 @@ import {
   defaultLoad,
   defaultReps,
   describeSets,
+  endTime,
   toRows,
   type WorkoutItem,
   workoutItems,
@@ -90,7 +91,7 @@ export function Workout() {
       return navigate('/', { replace: true })
     }
     if (missing && !confirm('Ainda há séries por fazer. Terminar o treino?')) return
-    await updateSession(db, sessionId, { ended_at: new Date().toISOString() })
+    await updateSession(db, sessionId, { ended_at: endTime(logs, Date.now()) })
     await navigate(`/treino/${sessionId}/feito`, { replace: true })
   }
 

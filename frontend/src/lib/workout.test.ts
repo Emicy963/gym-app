@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 
 import type { PlannedExercise, SetLog } from '../db/db'
 import { clock, localDate, mondayOf, weekday } from './dates'
-import { defaultLoad, defaultReps, describeSets, PARSERS, toRows, workoutItems } from './workout'
+import { defaultLoad, defaultReps, describeSets, endTime, PARSERS, toRows, workoutItems } from './workout'
 
 const log = (set_number: number, load_kg = 50, reps = 10, more: Partial<SetLog> = {}) =>
   ({ id: `${set_number}`, exercise: 1, performed_at: '', set_number, load_kg, reps, ...more }) as SetLog
@@ -40,6 +40,13 @@ test('carga sugerida segue a de hoje quando mudou', () => {
   expect(defaultLoad(1, toRows([log(1, 47.5)], 3), last)).toBe(47.5)
   expect(defaultLoad(2, toRows([log(1, 45), log(2, 45)], 3), last)).toBe(45)
   expect(defaultLoad(0, toRows([], 3), [])).toBeUndefined()
+})
+
+test('um treino esquecido aberto não dura até ao dia seguinte', () => {
+  const at = (time: string) => log(1, 50, 10, { performed_at: `2026-12-01T${time}Z` })
+  const logs = [at('18:30:00.000'), at('18:00:00.000')]
+  expect(endTime(logs, Date.parse('2026-12-01T18:40:00Z'))).toBe('2026-12-01T18:40:00.000Z')
+  expect(endTime(logs, Date.parse('2026-12-02T09:00:00Z'))).toBe('2026-12-01T19:30:00.000Z')
 })
 
 test('resumo da última sessão', () => {

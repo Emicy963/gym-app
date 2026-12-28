@@ -64,6 +64,14 @@ export function describeSets(sets: SetLog[]): string {
   return sets.map((set) => `${formatDecimal(set.load_kg)} × ${set.reps}`).join(' · ')
 }
 
+const FORGOTTEN_MS = 60 * 60_000
+
+/** O fim do treino. Um treino esquecido aberto acaba, no máximo, 1 hora depois da última série. */
+export function endTime(logs: SetLog[], now: number): string {
+  const last = Math.max(...logs.map((log) => Date.parse(log.performed_at)))
+  return new Date(Math.min(now, last + FORGOTTEN_MS)).toISOString()
+}
+
 /** Os mesmos limites do servidor, para nada ser recusado depois do treino. */
 export const PARSERS = {
   load_kg(text: string): number | null {

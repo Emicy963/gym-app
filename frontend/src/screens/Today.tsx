@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 import { PhaseLinks } from '../components/Nutrition'
@@ -33,6 +33,7 @@ export function Today() {
   const navigate = useNavigate()
   const [choosing, setChoosing] = useState(false)
   const [now, setNow] = useState(() => new Date())
+  const starting = useRef(false)
 
   // A app pode ficar aberta de um dia para o outro.
   useEffect(() => {
@@ -62,15 +63,22 @@ export function Today() {
   )
 
   async function start(day: TrainingDay) {
-    const startedAt = new Date()
-    const id = await addSession(db, {
-      training_day: day.id,
-      name: day.name,
-      date: localDate(startedAt),
-      started_at: startedAt.toISOString(),
-      ended_at: null,
-    })
-    await navigate(`/treino/${id}`)
+    // Dois toques seguidos criavam dois treinos.
+    if (starting.current) return
+    starting.current = true
+    try {
+      const startedAt = new Date()
+      const id = await addSession(db, {
+        training_day: day.id,
+        name: day.name,
+        date: localDate(startedAt),
+        started_at: startedAt.toISOString(),
+        ended_at: null,
+      })
+      await navigate(`/treino/${id}`)
+    } finally {
+      starting.current = false
+    }
   }
 
   const bar = program && program.days.length > 0 && (
