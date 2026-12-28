@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="pt">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sópeso: sabe que carga pôr hoje</title>
+    <meta name="description" content="A app de musculação que guarda o que fizeste, diz-te quando subir a carga e funciona sem rede no ginásio." />
+    <meta name="theme-color" content="#c8f031" />
+    <link rel="canonical" href="https://sopeso.vercel.app/conhece" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_PT" />
+    <meta property="og:url" content="https://sopeso.vercel.app/conhece" />
+    <meta property="og:title" content="Sabe que carga pôr hoje" />
+    <meta property="og:description" content="Recebe a Sópeso em primeira mão." />
+    <meta property="og:image" content="https://sopeso.vercel.app/conhece/partilha.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/conhece/letra.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/conhece/estilo.css" />
+    <script src="/conhece/pagina.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <section class="lima abertura">
+        <div class="dentro">
+          <div>
+            <img class="logo" src="/conhece/logo.svg" alt="Sópeso" width="1364" height="288" />
+            <h1>Sabe que carga pôr hoje.</h1>
+            <p class="grande">A Sópeso guarda o que fizeste, diz-te quando subir e funciona sem rede no ginásio.</p>
+            <form class="lista" novalidate>
+              <h2>Recebe a Sópeso em primeira mão</h2>
+              <label for="email-1">O teu email</label>
+              <div class="linha">
+                <input id="email-1" name="email" type="email" autocomplete="email" inputmode="email" required />
+                <button>Quero receber</button>
+              </div>
+              <label class="autorizo"><input type="checkbox" name="consent" required /> <span>Aceito receber emails sobre o lançamento da Sópeso. Posso sair quando quiser.</span></label>
+              <p class="recado" role="status"></p>
+            </form>
+          </div>
+          <img class="ecra" src="/conhece/hoje.jpg" width="585" height="1170" alt="Ecrã Hoje: treino Push, a barra da semana e o botão Começar treino." />
+        </div>
+      </section>
+
+      <section class="violeta" data-disco>
+        <div class="dentro so">
+          <h2>Quanto é que fizeste na última vez?</h2>
+          <p class="grande">Se a resposta está num papel, nas notas do telemóvel ou na tua cabeça, a carga de hoje é um palpite.</p>
+        </div>
+      </section>
+
+      <section class="azul" data-disco>
+        <div class="dentro">
+          <div>
+            <h2>Diz-te quando subir.</h2>
+            <p class="grande">Fizeste todas as repetições? No próximo treino a carga sobe. Ainda não? Mantém, e a app explica porquê.</p>
+          </div>
+          <img class="ecra" loading="lazy" src="/conhece/serie.jpg" width="585" height="1170" alt="Registo de uma série de supino inclinado. A app diz: mantém a carga, 32 kg, e tenta fazer mais repetições." />
+        </div>
+      </section>
+
+      <section class="lima" data-disco>
+        <div class="dentro">
+          <div>
+            <h2>Uma série, um toque. Mesmo sem rede.</h2>
+            <p class="grande">A carga e as repetições já vêm preenchidas. Tocas uma vez, o descanso começa a contar, e tudo se envia quando a rede voltar.</p>
+          </div>
+          <img class="ecra" loading="lazy" src="/conhece/descanso.jpg" width="585" height="1170" alt="Contagem do descanso, 1 minuto e 33, com a série seguinte indicada." />
+        </div>
+      </section>
+
+      <section class="verde" data-disco>
+        <div class="dentro">
+          <div>
+            <h2>Vês a carga a subir.</h2>
+            <p class="grande">Doze semanas de treino num só gráfico, com os teus recordes por baixo.</p>
+          </div>
+          <img class="ecra" loading="lazy" src="/conhece/progresso.jpg" width="585" height="1170" alt="Ecrã Progresso: mais 7,5 kg num exercício, com o gráfico das cargas e a lista de recordes." />
+        </div>
+      </section>
+
+      <section class="noite" data-disco>
+        <div class="dentro so">
+          <h2>66 planos. Encontra o teu.</h2>
+          <form id="planos">
+            <label>Experiência
+              <select name="level">
+                <option value="">Todas</option>
+                <option value="beginner">Iniciante</option>
+                <option value="intermediate" selected>Intermédio</option>
+                <option value="advanced">Avançado</option>
+              </select>
+            </label>
+            <label>Dias por semana
+              <select name="days">
+                <option value="">Todos</option>
+                <option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option>
+              </select>
+            </label>
+            <label>Foco
+              <select name="focus">
+                <option value="">Todos</option>
+                <option value="balanced">Corpo equilibrado</option>
+                <option value="glutes">Glúteos e pernas</option>
+                <option value="v_taper">Shape em V (Classic)</option>
+                <option value="upper">Tronco e braços</option>
+                <option value="strength">Força e hipertrofia</option>
+                <option value="low_volume">Baixo volume</option>
+                <option value="home">Em casa, com halteres</option>
+                <option value="special">Braços ou pernas em atraso</option>
+              </select>
+            </label>
+          </form>
+          <p id="quantos" role="status"></p>
+          <ul id="resultado"></ul>
+        </div>
+      </section>
+
+      <section class="ambar" data-disco>
+        <div class="dentro">
+          <div>
+            <h2>Bulking ou cutting, com contas feitas.</h2>
+            <p class="grande">Pesas-te, e a app usa a média de 7 dias. De duas em duas semanas propõe um ajuste às calorias. Tu decides.</p>
+          </div>
+          <img class="ecra" loading="lazy" src="/conhece/corpo.jpg" width="585" height="1170" alt="Ecrã Corpo: média de peso de 83,4 kg, gráfico de 90 dias e meta de 3150 kcal em bulking." />
+        </div>
+      </section>
+
+      <section class="rosa" data-disco>
+        <div class="dentro so">
+          <h2>Perguntas</h2>
+          <details>
+            <summary>Funciona sem internet?</summary>
+            <p>O treino, sim, do início ao fim. Só precisas de rede para entrar na conta, mudar o plano ou juntar fotos.</p>
+          </details>
+          <details>
+            <summary>E no iPhone?</summary>
+            <p>Também. Abre-se no browser e junta-se ao ecrã principal, no iPhone e no Android. Ainda não está nas lojas de apps.</p>
+          </details>
+          <details>
+            <summary>Os meus dados são meus?</summary>
+            <p>São. Podes descarregar tudo ou eliminar a conta quando quiseres, dentro da app.</p>
+          </details>
+          <details>
+            <summary>Quanto custa?</summary>
+            <p>Ainda não há preço. Quem está na lista é quem sabe primeiro.</p>
+          </details>
+        </div>
+      </section>
+
+      <section class="lima" id="fim">
+        <div class="dentro so">
+          <h2 class="enorme">Barra cheia.</h2>
+          <form class="lista" novalidate>
+            <h3>Sê dos primeiros a treinar com a Sópeso</h3>
+            <label for="email-2">O teu email</label>
+            <div class="linha">
+              <input id="email-2" name="email" type="email" autocomplete="email" inputmode="email" required />
+              <button>Quero receber</button>
+            </div>
+            <label class="autorizo"><input type="checkbox" name="consent" required /> <span>Aceito receber emails sobre o lançamento da Sópeso. Posso sair quando quiser.</span></label>
+            <p class="recado" role="status"></p>
+          </form>
+          <footer>
+            <p>O teu email serve só para isto e não se partilha com ninguém.</p>
+            <details>
+              <summary>Sair da lista</summary>
+              <form class="sair" novalidate>
+                <label for="email-3">O email a retirar</label>
+                <div class="linha">
+                  <input id="email-3" name="email" type="email" autocomplete="email" inputmode="email" required />
+                  <button>Sair da lista</button>
+                </div>
+                <p class="recado" role="status"></p>
+              </form>
+            </details>
+            <p><a href="/">Já tenho conta: abrir a app</a></p>
+          </footer>
+        </div>
+      </section>
+    </main>
+
+    <aside id="barra" aria-hidden="true">
+      <span class="ponta"></span>
+      <i class="violeta">1</i><i class="azul">2</i><i class="lima">3</i><i class="verde">4</i><i class="papel">5</i><i class="ambar">6</i><i class="rosa">7</i>
+    </aside>
+  </body>
+</html>

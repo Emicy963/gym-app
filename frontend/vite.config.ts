@@ -32,7 +32,9 @@ export default defineConfig({
       workbox: {
         // Das fontes, só o alfabeto latino: o resto nunca é pedido.
         globPatterns: ['**/*.{js,css,html,svg}', 'assets/*-latin-[w567]*.woff2'],
-        navigateFallbackDenylist: [/^\/(api|admin|static)/],
+        // A página de apresentação é de quem ainda não tem a app: não ocupa o telemóvel de quem a usa.
+        globIgnores: ['conhece/**'],
+        navigateFallbackDenylist: [/^\/(api|admin|static|conhece)/],
       },
     }),
   ],

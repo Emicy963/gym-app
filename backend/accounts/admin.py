@@ -2,7 +2,13 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import AdminUserCreationForm
 
-from .models import Profile, User
+from .models import Profile, User, WaitingEmail
+
+
+@admin.register(WaitingEmail)
+class WaitingEmailAdmin(admin.ModelAdmin):
+    list_display = ["email", "consent_at"]
+    search_fields = ["email"]
 
 
 class UserAddForm(AdminUserCreationForm):

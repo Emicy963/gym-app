@@ -547,3 +547,28 @@ test('saltar o tutorial tira-o de todos os ecrãs', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Ver \d+ planos$/ })).toBeVisible()
   await expect(tip).toHaveCount(0)
 })
+
+test('a página de apresentação mostra os planos e recebe o email', async ({ page }) => {
+  // Em produção é /conhece (vercel.json).
+  await page.goto('/conhece/index.html')
+  await expect(page.locator('#quantos')).toHaveText('8 planos')
+  await page.getByLabel('Foco').selectOption('glutes')
+  await expect(page.locator('#resultado')).toHaveText('Glúteos 4x, Intermédio')
+
+  const form = page.locator('.lista').first()
+  await form.getByRole('button').click()
+  await expect(form.getByRole('status')).toHaveText('Escreve um email válido.')
+  await form.getByLabel('O teu email').fill('curioso@example.com')
+  await form.getByRole('button').click()
+  await expect(form.getByRole('status')).toHaveText('Falta autorizares o envio dos emails.')
+  await form.getByRole('checkbox').check()
+  await form.getByRole('button').click()
+  await expect(form.getByRole('status')).toHaveText('Estás na lista. Avisamos-te em primeira mão.')
+
+  await page.getByText('Sair da lista').first().click()
+  const leave = page.locator('.sair')
+  await leave.getByLabel('O email a retirar').fill('curioso@example.com')
+  await leave.getByRole('button').click()
+  await expect(leave.getByRole('status')).toHaveText('O teu email já não está na lista.')
+  await expect(page.locator('#barra .posto')).toHaveCount(7)
+})

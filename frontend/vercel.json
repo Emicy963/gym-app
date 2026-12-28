@@ -2,6 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     { "source": "/api/(.*)", "destination": "https://gym-app-emicy.onrender.com/api/$1" },
+    { "source": "/conhece", "destination": "/conhece/index.html" },
     { "source": "/([^.]*)", "destination": "/index.html" }
   ],
   "headers": [

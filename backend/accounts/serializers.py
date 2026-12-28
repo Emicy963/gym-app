@@ -36,6 +36,22 @@ class RegisterSerializer(LoginSerializer):
         return attrs
 
 
+class WaitingSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+    def validate_email(self, value):
+        return value.lower()
+
+
+class JoinWaitingSerializer(WaitingSerializer):
+    consent = serializers.BooleanField()
+
+    def validate_consent(self, value):
+        if not value:
+            raise serializers.ValidationError("Falta a tua autorização.")
+        return value
+
+
 class PasswordSerializer(serializers.Serializer):
     current = serializers.CharField(trim_whitespace=False)
     new = serializers.CharField(trim_whitespace=False)

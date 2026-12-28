@@ -124,6 +124,6 @@ REST_FRAMEWORK = {
     # shortcut: contadores em memória, por processo. O Dockerfile usa um só worker; com mais,
     # passar a uma cache partilhada.
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
-    "DEFAULT_THROTTLE_RATES": {"auth": "10/min"},
+    "DEFAULT_THROTTLE_RATES": {"auth": "10/min", "waiting": "30/min"},
     "NUM_PROXIES": NUM_PROXIES,
 }

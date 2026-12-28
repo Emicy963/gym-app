@@ -63,6 +63,21 @@ class User(AbstractUser):
                 Profile.objects.create(user=self, role=role)
 
 
+class WaitingEmail(models.Model):
+    """Quem pediu novidades na página de apresentação (frontend/public/conhece)."""
+
+    email = models.EmailField("email", unique=True)
+    consent_at = models.DateTimeField("autorizou em", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "email da lista de espera"
+        verbose_name_plural = "lista de espera"
+        ordering = ["-consent_at"]
+
+    def __str__(self):
+        return self.email
+
+
 def validate_not_future(value):
     if value > timezone.localdate():
         raise ValidationError("A data não pode ser no futuro.")

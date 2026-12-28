@@ -18,8 +18,15 @@ from training.serializers import ExerciseSerializer, ProgramSerializer
 from training.sync import owned_rows
 
 from .authentication import AnonymousCsrfAuthentication
-from .models import CONSENT_VERSION, User
-from .serializers import LoginSerializer, MeSerializer, PasswordSerializer, RegisterSerializer
+from .models import CONSENT_VERSION, User, WaitingEmail
+from .serializers import (
+    JoinWaitingSerializer,
+    LoginSerializer,
+    MeSerializer,
+    PasswordSerializer,
+    RegisterSerializer,
+    WaitingSerializer,
+)
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
@@ -66,6 +73,27 @@ class LoginView(APIView):
             raise ValidationError({"detail": "Email ou palavra-passe incorretos."})
         login(request, user)
         return Response(MeSerializer(user.profile).data)
+
+
+class WaitingListView(APIView):
+    """Entrar e sair da lista. A resposta é sempre a mesma: não diz se o email já lá estava."""
+
+    authentication_classes = [AnonymousCsrfAuthentication]
+    permission_classes = [AllowAny]
+    # À parte do login: atrás do Vercel o limite é partilhado, e uma enchente aqui fechava a app.
+    throttle_scope = "waiting"
+
+    def post(self, request):
+        serializer = JoinWaitingSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        WaitingEmail.objects.get_or_create(email=serializer.validated_data["email"])
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    def delete(self, request):
+        serializer = WaitingSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        WaitingEmail.objects.filter(email=serializer.validated_data["email"]).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class AdminLoginThrottle(SimpleRateThrottle):
@@ -122,6 +150,7 @@ class MeView(APIView):
         password = request.data.get("password")
         if not isinstance(password, str) or not user.check_password(password):
             raise ValidationError({"password": ["Palavra-passe incorreta."]})
+        WaitingEmail.objects.filter(email=user.email).delete()
         user.delete()
         logout(request)
         return Response(status=status.HTTP_204_NO_CONTENT)

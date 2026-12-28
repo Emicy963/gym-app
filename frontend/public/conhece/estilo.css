@@ -1,0 +1,145 @@
+/* As cores e a letra são as da app: ver identidade-visual/README.md. */
+@font-face {
+  font-family: Familjen;
+  src: url('/conhece/letra.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+* { box-sizing: border-box; margin: 0; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  background: #0d0f1a;
+  color: #0d0f1a;
+  font: 400 18px/1.45 Familjen, system-ui, sans-serif;
+  padding-bottom: 72px;
+}
+.violeta { background: #9478ff; }
+.azul { background: #5b9bff; }
+.lima { background: #c8f031; }
+.verde { background: #35d07f; }
+.noite { background: #0d0f1a; color: #f3f4fa; }
+.papel { background: #f3f4fa; }
+.ambar { background: #ffb020; }
+.rosa { background: #ff7ab6; }
+
+.dentro {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 72px 24px 0;
+  display: grid;
+  gap: 40px;
+  overflow: hidden;
+}
+.so { padding-bottom: 88px; }
+.dentro > * { min-width: 0; }
+h1, h2 { font-weight: 700; letter-spacing: -0.045em; line-height: 0.95; text-wrap: balance; }
+h1 { font-size: clamp(58px, 17vw, 124px); }
+h2 { font-size: clamp(46px, 12.5vw, 92px); }
+.enorme { font-size: clamp(64px, 19vw, 176px); }
+.grande { font-size: clamp(20px, 5.4vw, 26px); line-height: 1.35; margin-top: 22px; max-width: 32ch; }
+.logo { display: block; width: 168px; height: auto; margin-bottom: 44px; }
+.abertura .dentro { padding-top: 28px; }
+
+/* O ecrã sai pelo fundo da secção, como um telemóvel pousado no banco. */
+.ecra {
+  display: block;
+  justify-self: center;
+  width: min(78vw, 340px);
+  height: auto;
+  aspect-ratio: 585 / 900;
+  object-fit: cover;
+  object-position: top;
+  border: 8px solid #0d0f1a;
+  border-bottom: 0;
+  border-radius: 40px 40px 0 0;
+}
+
+.lista { margin-top: 36px; max-width: 520px; }
+.lista h2, .lista h3 { font-size: 24px; line-height: 1.15; letter-spacing: -0.02em; font-weight: 700; margin-bottom: 14px; }
+.linha { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+input[type='email'], select {
+  flex: 1 1 220px;
+  width: 100%;
+  min-height: 56px;
+  padding: 0 16px;
+  border: 2px solid #0d0f1a;
+  border-radius: 14px;
+  background: #fafbfe;
+  color: #0d0f1a;
+  font: inherit;
+}
+button {
+  flex: 1 0 auto;
+  min-height: 56px;
+  padding: 0 26px;
+  border: 0;
+  border-radius: 16px;
+  background: #0d0f1a;
+  color: #fafbfe;
+  font: 700 19px Familjen, system-ui, sans-serif;
+  cursor: pointer;
+}
+button:disabled { opacity: 0.6; }
+.autorizo { display: flex; gap: 12px; align-items: flex-start; padding: 14px 0 4px; font-size: 16px; }
+.autorizo input { flex: none; width: 24px; height: 24px; accent-color: #0d0f1a; }
+.recado { font-weight: 700; min-height: 1.45em; margin-top: 8px; }
+
+#planos { display: grid; gap: 14px; }
+#planos label { display: grid; gap: 6px; }
+#quantos { font-size: 24px; font-weight: 700; }
+#resultado { list-style: none; padding: 0; display: grid; }
+#resultado li { padding: 14px 0; border-top: 1px solid #2d3146; font-size: 20px; }
+
+details { border-top: 2px solid #0d0f1a; }
+summary { min-height: 60px; padding: 16px 0; font-size: 22px; font-weight: 700; line-height: 1.2; cursor: pointer; }
+details p { padding-bottom: 20px; max-width: 60ch; }
+footer { display: grid; gap: 14px; font-size: 16px; }
+footer details { border: 0; }
+footer summary { min-height: 44px; padding: 10px 0; font-size: 16px; }
+footer a { display: inline-block; padding: 10px 0; color: inherit; font-weight: 700; }
+.sair { max-width: 520px; padding-bottom: 12px; }
+
+/* A semana enche-se à medida que se lê: um disco por secção. */
+#barra {
+  position: fixed;
+  inset: auto 0 0;
+  height: 72px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: linear-gradient(#f3f4fa, #f3f4fa) center / 100% 6px no-repeat #0d0f1a;
+}
+#barra .ponta { width: 10px; height: 26px; border-radius: 4px; background: #f3f4fa; }
+#barra i {
+  width: 34px;
+  height: 50px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font: 700 15px Familjen, system-ui, sans-serif;
+  transform: translateX(100vw);
+  transition: transform 0.55s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+#barra i.posto { transform: none; }
+
+:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+
+@media (min-width: 800px) {
+  .dentro { padding: 110px 40px 0; grid-template-columns: 1.25fr 1fr; align-items: center; }
+  /* A promessa em duas linhas, para o email caber sem deslizar. */
+  .abertura .dentro { padding-top: 40px; grid-template-columns: 1.7fr 1fr; }
+  h1 { font-size: clamp(64px, 8vw, 100px); }
+  .logo { margin-bottom: 36px; }
+  .so { grid-template-columns: 1fr; padding-bottom: 120px; }
+  .dentro > div { padding-bottom: 80px; }
+  .ecra { align-self: end; }
+  .violeta .dentro { min-height: 78vh; align-content: center; }
+  #planos { grid-template-columns: repeat(3, 1fr); }
+  #resultado { grid-template-columns: 1fr 1fr; column-gap: 40px; }
+  #barra { padding: 0 max(40px, calc(50vw - 500px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  #barra i { transition: none; }
+}
