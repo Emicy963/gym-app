@@ -6,6 +6,7 @@ import { ExercisePicker } from '../components/ExercisePicker'
 import { Rest } from '../components/Rest'
 import { SetDialog } from '../components/SetDialog'
 import { SetPanel } from '../components/SetPanel'
+import { Tip } from '../components/Tip'
 import type { Exercise, Session, SetLog, SetType } from '../db/db'
 import { readSwaps, suggestionFor, swapExercise } from '../db/queries'
 import { deleteSession, removeRow, updateSession, updateSet } from '../db/records'
@@ -139,6 +140,17 @@ export function Workout() {
           </button>
         </header>
 
+        {/* Em cima: num telemóvel baixo, o painel da série tapa o que fica a meio. */}
+        {logs.length ? (
+          <Tip step={5} points="corner">
+            Série guardada. Faz as outras e, no fim do treino, toca em <strong>Terminar</strong>.
+          </Tip>
+        ) : (
+          <Tip step={4}>
+            Em baixo, acerta a carga e as reps. Quando acabares a série, toca no botão grande: o
+            descanso começa sozinho.
+          </Tip>
+        )}
         {item ? (
           <ExerciseLog
             key={item.exercise}

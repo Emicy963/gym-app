@@ -13,6 +13,7 @@
 - A cor de um dia é a sua posição no programa (`toneOf`, em `lib/days.ts`). Um ecrã pede-a com `useTone` (`lib/theme.ts`), que escreve `data-tone` no `<html>`. No claro a cor é o fundo; no escuro é a tinta. Os ecrãs usam só os nomes (`field`, `act`, `mark`...), nunca o valor da cor.
 - Claro ou escuro segue o telemóvel, ou fica fixo no Perfil (`localStorage`, por aparelho). `frontend/public/theme.js` repete essa escolha antes do primeiro desenho: mudar os dois.
 - O registo mostra uma série de cada vez (`components/SetPanel.tsx`), já preenchida (`defaultReps`, em `lib/workout.ts`), e o descanso ocupa o ecrã (`components/Rest.tsx`). Terminar leva a `/treino/:id/feito`.
+- Tutorial de quem é novo em `components/Tip.tsx`: um balão por passo, encostado ao botão a tocar. Desaparece com o primeiro treino terminado, ou ao saltar (`meta` do Dexie, por aparelho). O resumo fica em Perfil, "Como usar a app".
 - A imagem para partilhar desenha-se no telemóvel (`lib/share.ts`), para sair sem rede.
 - A app chama-se **Sópeso** (com acento; `sopeso` em endereços e ficheiros). O logo, em todos os formatos, sai de `identidade-visual/logo/gerar.cjs`. O endereço é `sopeso.vercel.app`; `gym-app-emicy.vercel.app` continua a funcionar, para quem já tinha a app instalada. O repositório e o serviço no Render continuam `gym-app`: ninguém os vê.
 - Menu: Hoje, Plano, Progresso, Corpo. O Perfil abre-se em Hoje; os exercícios, em Plano; o histórico, em Progresso.

@@ -35,6 +35,7 @@ export function Profile() {
       </header>
       {me.data ? <Details me={me.data} /> : <ErrorMessage error={me.error} onRetry={me.retry} />}
       <Appearance />
+      <Help />
       <Export />
       <ChangePassword />
       <button type="button" onClick={async () => setMessage(await leave())} className={secondary}>
@@ -47,6 +48,33 @@ export function Profile() {
       )}
       <DeleteAccount />
     </main>
+  )
+}
+
+const HELP: [string, string][] = [
+  ['Escolhe um plano', 'Em Plano, pela experiência, pelos dias e pelo foco. Podes mudar tudo em Editar.'],
+  ['Regista o treino', 'Em Hoje, toca em Começar treino. Confirma cada série no botão grande; funciona sem rede.'],
+  ['Segue a carga sugerida', 'Quando chegas ao topo das reps em todas as séries, a app diz-te para subir.'],
+  ['Vê a evolução', 'Em Progresso estão as cargas, os recordes e as séries por músculo.'],
+  ['Pesa-te', 'Em Corpo, 3 vezes por semana chegam. Com bulking ou cutting, a app ajusta as calorias.'],
+  ['Instala a app', 'No iPhone, no Safari: Partilhar, Adicionar ao ecrã principal. No Android, no Chrome: menu, Instalar app.'],
+]
+
+function Help() {
+  return (
+    <details className={card}>
+      <summary className="flex min-h-11 cursor-pointer items-center text-[22px] leading-tight font-bold">
+        Como usar a app
+      </summary>
+      <dl className="mt-3 flex flex-col gap-3">
+        {HELP.map(([name, text]) => (
+          <div key={name}>
+            <dt className="font-bold">{name}</dt>
+            <dd className="text-soft">{text}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   )
 }
 

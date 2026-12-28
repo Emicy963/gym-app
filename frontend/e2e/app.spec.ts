@@ -25,7 +25,7 @@ async function useTemplate(page: Page, name: string) {
 /** Pull ou Push: um deles pode ser o de hoje, que não aparece em "outro dia". */
 async function startOtherDay(page: Page) {
   await page.getByRole('link', { name: 'Hoje' }).click()
-  await page.getByText('Treinar outro dia').click()
+  await page.getByRole('button', { name: 'Treinar outro dia' }).click()
   await page.getByRole('button', { name: /^(Pull|Push)/ }).first().click()
   await expect(page.getByRole('button', { name: 'Terminar' }).first()).toBeVisible()
 }
@@ -446,7 +446,7 @@ test('encontrar um template pela experiência, pelos dias e pelo foco', async ({
   ).toContainText('Plano ativo')
   // A nota do exercício acompanha o treino.
   await page.getByRole('link', { name: 'Hoje' }).click()
-  await page.getByText('Treinar outro dia').click()
+  await page.getByRole('button', { name: 'Treinar outro dia' }).click()
   await expect(page.getByRole('button', { name: /^Upper/ }).first()).toBeVisible()
   const lower = page.getByRole('button', { name: /^Lower Glúteos B/ })
   // Às quartas é o treino de hoje, e não aparece em "outro dia".
@@ -494,4 +494,34 @@ test('mudar a palavra-passe obriga os outros aparelhos a entrar de novo', async 
   await other.getByRole('button', { name: 'Sincronizar agora' }).click()
   await expect(other.getByText('A sessão expirou.')).toBeVisible()
   await other.close()
+})
+
+test('o tutorial acompanha o primeiro treino e não volta', async ({ page }) => {
+  page.on('dialog', (dialog) => dialog.accept())
+  const tip = page.getByRole('complementary', { name: 'Tutorial' })
+  await register(page, 'tutorial@example.com')
+  await expect(tip).toContainText('Passo 1 de 5')
+  await page.getByRole('link', { name: 'Escolher plano' }).click()
+  await expect(tip).toContainText('Passo 2 de 5')
+  await useTemplate(page, 'Alto volume · 5 dias')
+  await expect(tip).toContainText('Passo 3 de 5')
+  await startOtherDay(page)
+  await expect(tip).toContainText('Passo 4 de 5')
+  await logSet(page, 1, '40', '10')
+  await expect(tip).toContainText('Passo 5 de 5')
+  await page.getByRole('button', { name: 'Terminar' }).first().click()
+  await expect(tip).toContainText('Fim do tutorial')
+  await page.getByRole('link', { name: 'Voltar a Hoje' }).click()
+  await expect(page.getByText('Sincronizado')).toBeVisible()
+  await expect(tip).toHaveCount(0)
+})
+
+test('saltar o tutorial tira-o de todos os ecrãs', async ({ page }) => {
+  const tip = page.getByRole('complementary', { name: 'Tutorial' })
+  await register(page, 'saltar@example.com')
+  await page.getByRole('button', { name: 'Saltar tutorial' }).click()
+  await expect(tip).toHaveCount(0)
+  await page.getByRole('link', { name: 'Plano', exact: true }).click()
+  await expect(page.getByRole('button', { name: /^Ver \d+ planos$/ })).toBeVisible()
+  await expect(tip).toHaveCount(0)
 })

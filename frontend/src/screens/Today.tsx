@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 import { PhaseLinks } from '../components/Nutrition'
+import { Tip } from '../components/Tip'
 import { WeekBar } from '../components/WeekBar'
 import type { Exercise, Program, TrainingDay } from '../db/db'
 import { nutritionStatus, suggestionFor } from '../db/queries'
@@ -128,6 +129,9 @@ export function Today() {
             <Link to="/programas" className={act}>
               Escolher plano
             </Link>
+            <Tip step={1} points="up">
+              Começa aqui. O plano diz-te o que treinar em cada dia.
+            </Tip>
           </>
         ) : today && !doneToday ? (
           <>
@@ -136,6 +140,9 @@ export function Today() {
             <button type="button" onClick={() => start(today)} className={act}>
               Começar treino
             </button>
+            <Tip step={3} points="up">
+              Quando estiveres no ginásio, toca em <strong>Começar treino</strong>.
+            </Tip>
             {others}
           </>
         ) : (
@@ -145,6 +152,10 @@ export function Today() {
               text={`${doneToday ? 'Feito hoje. ' : ''}${nextText(program, done, now)}`}
             />
             {bar}
+            <Tip step={3} points="down">
+              O teu plano não tem treino hoje. Se quiseres treinar já, toca em{' '}
+              <strong>Treinar outro dia</strong>.
+            </Tip>
             {others}
           </>
         )}

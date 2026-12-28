@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 
 import { ErrorMessage } from '../components/ErrorMessage'
 import { SelectField } from '../components/SelectField'
+import { Tip } from '../components/Tip'
 import { activateProgram, cloneTemplate } from '../db/catalog'
 import type { Program } from '../db/db'
 import { useApp } from '../lib/context'
@@ -43,6 +44,9 @@ export function Programs() {
             <p className="mt-2 text-[17px] text-soft">Plano ativo</p>
           </header>
           <ErrorMessage error={error} />
+          <Tip step={3}>
+            Plano escolhido. Agora toca em <strong>Hoje</strong>, no menu em baixo.
+          </Tip>
           <Days program={active} names={names} />
           <Link to={`/programas/${active.id}`} className={secondary}>
             Editar
@@ -88,6 +92,17 @@ export function Programs() {
           Encontrar {active ? 'outro plano' : 'um plano'}
         </h2>
         <ErrorMessage error={templates.error} onRetry={templates.retry} />
+        {!templates.data && !templates.error && (
+          <p role="status" className="text-soft">
+            A carregar os planos. Na primeira vez pode demorar um minuto.
+          </p>
+        )}
+        {!active && templates.data && (
+          <Tip step={2} points="down">
+            Diz a tua experiência e os dias que tens. Depois toca em <strong>Ver planos</strong> e,
+            no que gostares, em <strong>Usar este plano</strong>.
+          </Tip>
+        )}
         {templates.data && (
           <Templates
             templates={templates.data}

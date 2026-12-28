@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 
+import { Tip } from '../components/Tip'
 import { WeekBar } from '../components/WeekBar'
 import { trainingHistory } from '../db/queries'
 import { useApp } from '../lib/context'
@@ -112,6 +113,10 @@ export function Finished() {
           </p>
         </section>
       )}
+      <Tip>
+        É só isto. Da próxima vez a app diz-te que carga usar, e em <strong>Progresso</strong> vês a
+        tua evolução.
+      </Tip>
       <div className="mt-auto flex flex-col gap-2 pt-2">
         {problem && (
           <p role="alert" className="text-center text-alert">
