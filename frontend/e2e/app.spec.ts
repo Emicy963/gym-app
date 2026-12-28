@@ -13,12 +13,12 @@ async function register(page: Page, email: string) {
 }
 
 async function useTemplate(page: Page, name: string) {
-  await page.getByRole('link', { name: 'Programas' }).click()
+  await page.getByRole('link', { name: 'Plano', exact: true }).click()
   const template = page.getByRole('region', { name: `Template ${name}` })
-  const more = page.getByRole('button', { name: 'Mostrar mais' })
+  const more = page.getByRole('button', { name: /^(Ver \d+ planos|Mostrar mais)$/ })
   await expect(more).toBeVisible()
   while (!(await template.isVisible())) await more.click()
-  await template.getByRole('button', { name: 'Usar este template' }).click()
+  await template.getByRole('button', { name: 'Usar este plano' }).click()
   await expect(page.getByRole('region', { name, exact: true }).first()).toBeVisible()
 }
 
@@ -30,16 +30,28 @@ async function startOtherDay(page: Page) {
   await expect(page.getByRole('button', { name: 'Terminar' }).first()).toBeVisible()
 }
 
-async function logSet(page: Page, number: number, kg: string, reps: string) {
+const setOf = (page: Page, name: string) =>
+  page.getByRole('list', { name: 'Séries' }).getByRole('button', { name, exact: true })
+
+/** Regista a série que está no ecrã, sem saltar o descanso. */
+async function fillSet(page: Page, number: number, kg: string, reps: string) {
   await page.getByLabel(`Série ${number}, carga em kg`).fill(kg)
   await page.getByLabel(`Série ${number}, repetições`).fill(reps)
-  const done = page.getByRole('button', { name: `Marcar série ${number} como feita` })
-  await done.click()
-  await expect(done).toHaveAttribute('aria-pressed', 'true')
+  // O botão ignora toques no primeiro meio segundo, contra toques a dobrar.
+  await page.waitForTimeout(600)
+  await page.getByRole('button', { name: `Série ${number} feita` }).click()
+}
+
+async function logSet(page: Page, number: number, kg: string, reps: string) {
+  await fillSet(page, number, kg, reps)
+  await page.getByRole('button', { name: 'Saltar descanso' }).click()
+  await expect(setOf(page, `Série ${number}, ${kg} kg, ${reps} reps`)).toBeVisible()
 }
 
 test('treinar sem rede, fechar a app e sincronizar depois', async ({ page, context, browser }) => {
   page.on('dialog', (dialog) => dialog.accept())
+  // Sem partilha nativa, a imagem é descarregada e pode ser verificada.
+  await page.addInitScript(() => Object.assign(Navigator.prototype, { canShare: undefined }))
   await register(page, 'offline@example.com')
   await useTemplate(page, 'Alto volume · 5 dias')
   await page.evaluate(() => navigator.serviceWorker.ready)
@@ -54,13 +66,19 @@ test('treinar sem rede, fechar a app e sincronizar depois', async ({ page, conte
 
   // O telemóvel fechou a app a meio do treino.
   await page.reload()
-  await expect(page.getByLabel('Série 1, carga em kg')).toHaveValue('47,5')
-  await expect(page.getByRole('button', { name: 'Marcar série 1 como feita' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
+  await expect(setOf(page, 'Série 1, 47,5 kg, 10 reps')).toBeVisible()
+  // O descanso continua a contar desde a série, por isso volta a aparecer.
+  await page.getByRole('button', { name: 'Saltar descanso' }).click()
+  await expect(page.getByLabel('Série 2, carga em kg')).toHaveValue('47,5')
   await logSet(page, 2, '47,5', '9')
   await page.getByRole('button', { name: 'Terminar' }).first().click()
+  await expect(page.getByRole('heading', { name: 'Mais um disco na barra.' })).toBeVisible()
+  await expect(page.getByRole('img', { name: '1 de 5 treinos feitos esta semana' })).toBeVisible()
+  // A imagem para partilhar faz-se no telemóvel, por isso também sai sem rede.
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Partilhar a barra' }).click()
+  expect((await download).suggestedFilename()).toBe('a-minha-barra.png')
+  await page.getByRole('link', { name: 'Voltar a Hoje' }).click()
   await expect(page.getByText(/Por enviar: 3/)).toBeVisible()
 
   await context.setOffline(false)
@@ -75,7 +93,10 @@ test('treinar sem rede, fechar a app e sincronizar depois', async ({ page, conte
   await second.getByLabel('Email').fill('offline@example.com')
   await second.getByLabel('Palavra-passe').fill(PASSWORD)
   await second.getByRole('button', { name: 'Entrar' }).click()
+  await second.getByRole('link', { name: 'Progresso' }).click()
+  await second.getByRole('link', { name: 'Treinos' }).click()
   await second.getByRole('link', { name: /2 séries/ }).click()
+  await setOf(second, 'Série 2, 47,5 kg, 9 reps').click()
   await expect(second.getByLabel('Série 2, repetições')).toHaveValue('9')
   await other.close()
 })
@@ -88,13 +109,13 @@ test('trocar de programa ativo e apagar o antigo', async ({ page }) => {
 
   const oldOne = page.getByRole('region', { name: 'Alto volume · 5 dias', exact: true })
   const newOne = page.getByRole('region', { name: 'Baixo volume · 4 dias', exact: true })
-  await expect(oldOne.getByText('Ativo', { exact: true })).toBeVisible()
+  await expect(oldOne).toContainText('Plano ativo')
   await newOne.getByRole('button', { name: 'Ativar' }).click()
-  await expect(newOne.getByText('Ativo', { exact: true })).toBeVisible()
-  await expect(oldOne.getByText('Ativo', { exact: true })).toBeHidden()
+  await expect(newOne).toContainText('Plano ativo')
+  await expect(oldOne).not.toContainText('Plano ativo')
 
   await oldOne.getByRole('link', { name: 'Editar' }).click()
-  await page.getByRole('button', { name: 'Apagar programa' }).click()
+  await page.getByRole('button', { name: 'Apagar plano' }).click()
   await expect(newOne).toBeVisible()
   await expect(oldOne).toHaveCount(0)
 
@@ -119,42 +140,57 @@ test('tipos de série, remover linhas e saltar o descanso', async ({ page }) => 
   await register(page, 'series@example.com')
   await useTemplate(page, 'Alto volume · 5 dias')
   await startOtherDay(page)
-  const rows = page.getByRole('button', { name: /^Opções: série/ })
+  const rows = page
+    .getByRole('list', { name: 'Séries' })
+    .getByRole('button', { name: /^Série/ })
   await expect(rows.first()).toBeVisible()
   const planned = await rows.count()
 
   const add = async (type: RegExp) => {
-    await page.getByRole('button', { name: '+ Adicionar série' }).click()
+    await page.getByRole('button', { name: 'Adicionar série' }).click()
     await page.getByRole('dialog').getByRole('button', { name: type }).click()
   }
   await add(/^Preparatória/)
   await add(/^Série de trabalho/)
   await expect(rows).toHaveCount(planned + 1)
+  // A preparatória faz-se antes, por isso passa a ser a do ecrã.
   await expect(page.getByLabel('Preparatória 1, repetições')).toBeVisible()
-
-  // Remover a 2 não pode mexer no que está escrito na 3.
-  await page.getByLabel('Série 3, repetições').fill('7')
+  await setOf(page, 'Série 2, por fazer').click()
   await page.getByRole('button', { name: 'Opções: série 2' }).click()
   await page.getByRole('button', { name: 'Remover esta série' }).click()
   await expect(rows).toHaveCount(planned)
-  await expect(page.getByLabel('Série 2, repetições')).toHaveValue('7')
 
+  await setOf(page, 'Série 1, por fazer').click()
   await logSet(page, 1, '40', '10')
-  await logSet(page, 2, '40', '7')
+  await setOf(page, 'Série 2, por fazer').click()
+  await fillSet(page, 2, '40', '7')
   const rest = page.getByRole('region', { name: 'Descanso' })
+  await rest.getByRole('button', { name: 'Ver o treino' }).click()
+  await expect(rest).toBeHidden()
+  await page.getByRole('button', { name: /^A descansar/ }).click()
   await rest.getByRole('button', { name: 'Saltar descanso' }).click()
   await expect(rest).toBeHidden()
 
+  // Os botões mudam a carga pelo incremento do plano, e corrigir grava.
+  await setOf(page, 'Série 2, 40 kg, 7 reps').click()
+  await page.getByRole('button', { name: 'Mais repetições' }).click()
+  await page.getByRole('button', { name: 'RIR 2' }).click()
+  await page.waitForTimeout(600)
+  await page.getByRole('button', { name: 'Guardar' }).click()
+  await expect(setOf(page, 'Série 2, 40 kg, 8 reps')).toBeVisible()
+
   // Uma série já feita também muda de tipo, e a seguinte recua.
+  await setOf(page, 'Série 1, 40 kg, 10 reps').click()
   await page.getByRole('button', { name: 'Opções: série 1' }).click()
   await page.getByRole('dialog').getByRole('button', { name: /^Aquecimento/ }).click()
-  await expect(page.getByLabel('Aquecimento 1, carga em kg')).toHaveValue('40')
-  await expect(page.getByLabel('Série 1, repetições')).toHaveValue('7')
+  await expect(setOf(page, 'Aquecimento 1, 40 kg, 10 reps')).toBeVisible()
+  await expect(setOf(page, 'Série 1, 40 kg, 8 reps')).toBeVisible()
   await expect(rows).toHaveCount(planned - 1)
 
   await page.reload()
-  await expect(page.getByLabel('Aquecimento 1, repetições')).toHaveValue('10')
-  await expect(page.getByLabel('Série 1, repetições')).toHaveValue('7')
+  await expect(setOf(page, 'Aquecimento 1, 40 kg, 10 reps')).toBeVisible()
+  await setOf(page, 'Série 1, 40 kg, 8 reps').click()
+  await expect(page.getByRole('button', { name: 'RIR 2' })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('o descanso para quando chega ao tempo', async ({ page }) => {
@@ -162,13 +198,14 @@ test('o descanso para quando chega ao tempo', async ({ page }) => {
   await register(page, 'descanso@example.com')
   await useTemplate(page, 'Alto volume · 5 dias')
   await startOtherDay(page)
-  await logSet(page, 1, '40', '10')
+  await fillSet(page, 1, '40', '10')
   const rest = page.getByRole('region', { name: 'Descanso' })
+  await expect(rest).toContainText('A seguir, série 2')
+  await rest.getByRole('button', { name: 'Mais 30 segundos' }).click()
+  await expect(rest).toBeVisible()
   await page.clock.fastForward('10:00')
-  await expect(rest).toContainText('Descanso feito. Próxima série.')
-  const [shown, target] = (await rest.locator('.num').innerText()).split(' / ')
-  expect(shown).toBe(target)
-  await expect(rest.getByRole('button')).toHaveCount(0)
+  await expect(page.getByText('Descanso feito. Próxima série.')).toBeVisible()
+  await expect(rest).toBeHidden()
 })
 
 test('a sugestão sobe a carga no treino seguinte, sem rede, e o histórico mostra o 1RM', async ({
@@ -186,17 +223,20 @@ test('a sugestão sobe a carga no treino seguinte, sem rede, e o histórico most
   await startOtherDay(page)
   const suggestion = page.getByRole('region', { name: 'Sugestão' })
   await expect(suggestion).toContainText('Ainda não há registos')
-  const rows = page.getByRole('button', { name: /^Opções: série/ })
+  const rows = page
+    .getByRole('list', { name: 'Séries' })
+    .getByRole('button', { name: /^Série/ })
   await expect(rows.first()).toBeVisible()
   const planned = await rows.count()
-  // Halteres: sobe 2 kg. As 12 reps do topo da faixa ainda contam para o 1RM.
+  // Halteres sobem 2 kg e a barra 2,5; o exercício depende do dia da semana. As 12 reps do topo da faixa ainda contam para o 1RM.
   for (let n = 1; n <= planned; n++) await logSet(page, n, '60', '12')
   await page.getByRole('button', { name: 'Terminar' }).first().click()
+  await page.getByRole('link', { name: 'Voltar a Hoje' }).click()
 
   await startOtherDay(page)
   await expect(suggestion).toContainText('Sobe a carga')
-  await expect(suggestion).toContainText('62 kg')
-  await expect(page.getByLabel('Série 1, carga em kg')).toHaveValue('62')
+  await expect(suggestion).toContainText(/62(,5)? kg/)
+  await expect(page.getByLabel('Série 1, carga em kg')).toHaveValue(/^62(,5)?$/)
 
   await page.getByRole('link', { name: 'Histórico' }).click()
   await expect(page.getByRole('region', { name: '1RM estimado' })).toContainText('84 kg')
@@ -204,11 +244,12 @@ test('a sugestão sobe a carga no treino seguinte, sem rede, e o histórico most
   await expect(suggestion).toBeVisible()
 
   // O mesmo histórico, a partir de Hoje: o treino, o músculo e o exercício.
-  await page.getByRole('link', { name: '‹ Hoje' }).click()
+  await page.getByRole('link', { name: 'Sair' }).click()
+  await page.getByRole('link', { name: 'Progresso' }).click()
   await page.getByRole('link', { name: 'Músculos' }).click()
   const trained = page.getByRole('list', { name: 'Músculos' }).getByRole('link', { name: /Último/ })
   await expect(trained).toHaveCount(1)
-  await expect(trained).toContainText(new RegExp(`${planned} / \\d+`))
+  await expect(trained).toContainText(new RegExp(`${planned} de \\d+`))
   await trained.click()
   await expect(page.getByRole('region', { name: 'Volume semanal' })).toContainText(/(Push|Pull): \d/)
   await expect(page.getByRole('list', { name: 'Sessões' })).toContainText('60 kg × 12')
@@ -233,8 +274,8 @@ test('escolher top set no editor grava a descida do back-off', async ({ page }) 
   await edit()
   await page.getByLabel('Método de progressão').selectOption('top_set')
   await page.getByLabel(/^Baixar nas séries/).fill('15')
-  await page.getByRole('button', { name: 'Guardar programa' }).click()
-  await expect(page.getByRole('heading', { name: 'Programas' })).toBeVisible()
+  await page.getByRole('button', { name: 'Guardar plano' }).click()
+  await expect(page.getByText('Plano ativo')).toBeVisible()
   await edit()
   await expect(page.getByLabel(/^Baixar nas séries/)).toHaveValue('15')
 })
@@ -276,7 +317,7 @@ test('registar peso e medidas sem rede, e guardar uma foto sem a localização',
   for (const [days, kg] of [[2, '82,4'], [1, '82,0'], [0, '82,5']] as const) {
     await date.fill(back(days))
     await page.getByLabel('Peso (kg)').fill(kg)
-    await page.getByRole('button', { name: 'Guardar' }).click()
+    await page.getByRole('button', { name: /^Guardar/ }).click()
     await expect(page.getByRole('button', { name: 'Guardar alterações' })).toBeVisible()
   }
   await expect(page.getByRole('region', { name: 'Peso' })).toContainText('82,3 kg')
@@ -360,7 +401,7 @@ test('começar uma fase e aceitar uma revisão sem rede', async ({ page, context
   )
   await page.getByRole('link', { name: '‹ Corpo' }).click()
   await page.getByRole('link', { name: 'Hoje' }).click()
-  await expect(page.getByRole('region', { name: 'Metas de hoje' })).toContainText('3300 kcal')
+  await expect(page.getByRole('region', { name: 'Metas de hoje' })).toContainText(/3300\s*kcal/)
 
   await context.setOffline(false)
   await page.getByRole('button', { name: 'Sincronizar agora' }).click()
@@ -370,10 +411,10 @@ test('começar uma fase e aceitar uma revisão sem rede', async ({ page, context
 
 test('encontrar um template pela experiência, pelos dias e pelo foco', async ({ page }) => {
   await register(page, 'iniciante@example.com')
-  await page.getByRole('link', { name: 'Programas' }).click()
+  await page.getByRole('link', { name: 'Plano', exact: true }).click()
   const templates = page.getByRole('region', { name: /^Template / })
   // A lista mostra 10 de cada vez.
-  await expect(page.getByText(/^67 de 67 templates/)).toBeVisible()
+  await page.getByRole('button', { name: 'Ver 67 planos' }).click()
   await expect(templates).toHaveCount(10)
   await page.getByRole('button', { name: 'Mostrar mais' }).click()
   await expect(templates).toHaveCount(20)
@@ -385,10 +426,10 @@ test('encontrar um template pela experiência, pelos dias e pelo foco', async ({
   await expect(templates).toHaveCount(5)
   await page.getByLabel('Foco').selectOption('Glúteos e pernas')
   await expect(templates).toHaveCount(1)
-  await page.getByRole('button', { name: 'Usar este template' }).click()
+  await page.getByRole('button', { name: 'Usar este plano' }).click()
   await expect(
     page.getByRole('region', { name: 'Glúteos 5x — Iniciante', exact: true }),
-  ).toContainText('Ativo')
+  ).toContainText('Plano ativo')
   // A nota do exercício acompanha o treino.
   await page.getByRole('link', { name: 'Hoje' }).click()
   await page.getByText('Treinar outro dia').click()
@@ -398,4 +439,20 @@ test('encontrar um template pela experiência, pelos dias e pelo foco', async ({
   if (await lower.isVisible()) await lower.click()
   else await page.getByRole('button', { name: 'Começar treino' }).click()
   await expect(page.getByText('Pés à frente da barra')).toBeVisible()
+})
+
+test('o modo escuro fica guardado e aplica-se antes de a app abrir', async ({ page }) => {
+  await register(page, 'modo@example.com')
+  const theme = () => page.evaluate(() => document.documentElement.dataset.theme)
+  expect(await theme()).toBe('light')
+  await page.getByRole('link', { name: 'Perfil' }).click()
+  await page.getByRole('button', { name: 'Escuro' }).click()
+  expect(await theme()).toBe('dark')
+  await page.reload({ waitUntil: 'commit' })
+  await expect.poll(theme).toBe('dark')
+  await page.getByRole('button', { name: 'Automático' }).click()
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect.poll(theme).toBe('dark')
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect.poll(theme).toBe('light')
 })

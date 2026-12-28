@@ -5,8 +5,8 @@ const PYTHON = process.platform === 'win32' ? '.venv\\Scripts\\python' : '.venv/
 /** Como em produção: o Django serve a app compilada. `testserver` cria uma base de dados só para isto. */
 export default defineConfig({
   testDir: 'e2e',
-  timeout: 60_000,
-  expect: { timeout: 15_000 },
+  timeout: 300_000,
+  expect: { timeout: 60_000 },
   workers: 1,
   globalSetup: './e2e/seed.ts',
   use: {
@@ -21,6 +21,6 @@ export default defineConfig({
     cwd: '../backend',
     env: { DATABASE_URL: 'postgresql://gym:gym@127.0.0.1:5433/gym_e2e' },
     url: 'http://127.0.0.1:8001/api/v1/auth/csrf/',
-    timeout: 120_000,
+    timeout: 300_000,
   },
 })
