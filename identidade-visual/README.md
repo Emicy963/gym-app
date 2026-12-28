@@ -1,8 +1,8 @@
-# Identidade visual
+# Identidade visual do Sópeso
 
 Guia para quem for desenhar para a app, dentro ou fora da equipa. A versão com imagens é o [guia.html](guia.html): abre-se no browser, sem rede.
 
-O nome da app ainda não está escolhido. Por isso há símbolo, mas não há logótipo com letras.
+O nome escreve-se **Sópeso**, com acento. Em endereços e nomes de ficheiro, `sopeso`.
 
 ## A ideia
 
@@ -18,6 +18,35 @@ O nome da app ainda não está escolhido. Por isso há símbolo, mas não há lo
 6. **Uma só letra**, Familjen Grotesk. A hierarquia faz-se com tamanho e peso. Os números têm todos a mesma largura.
 7. **Um número grande por ecrã**, o que a pessoa veio ver.
 8. **Contornos finos escuros nos discos** no modo claro, para a lima se ver sobre fundos claros. No escuro não têm contorno.
+
+## Logo
+
+A barra com três discos, violeta, azul e lima, é o logo oficial. Está em `logo/`, uma pasta por formato:
+
+| Pasta | Para quê |
+|---|---|
+| `icone/` | app, favicon e perfis; `icone-quadrado` para as lojas, `perfil-redondo` para as redes |
+| `simbolo/` | onde o nome já aparece ao lado, ou não cabe |
+| `horizontal/` | o uso normal: site, documentos, assinaturas |
+| `vertical/` | espaços altos ou quadrados: t-shirts, autocolantes |
+| `comprido/` | cabeçalhos, faixas e rodapés |
+| `nome/` | só o nome, onde o símbolo já está por perto |
+| `imagens/` | partilha, capa, história e publicação, já com fundo |
+
+Cada formato tem quatro versões, com fundo transparente:
+
+| Versão | Fundo |
+|---|---|
+| `fundo-claro` | branco ou claro |
+| `fundo-escuro` | noite ou quase preto |
+| `preto` | cores vivas, como a lima, e impressão a uma cor (é a cor noite, `#0D0F1A`) |
+| `branco` | fotografias e cores escuras |
+
+- **SVG** para ecrã e designers, **PDF** para gráficas, **PNG** para o resto. O número no fim do nome é a largura em píxeis.
+- À volta, deixa livre pelo menos a largura de dois discos.
+- Largura mínima: 16 px o ícone, 100 px o horizontal, 160 px o comprido.
+- Não esticar, não escrever o nome noutra letra e não pôr a versão a cores sobre uma cor de dia.
+- Para mudar alguma coisa, edita `logo/gerar.cjs` e corre `node identidade-visual/logo/gerar.cjs`: refaz tudo.
 
 ## Movimento
 
@@ -58,9 +87,9 @@ Quem pede menos movimento no telemóvel não vê nenhuma. Só se animam posiçã
 
 | | |
 |---|---|
-| `guia.html` | o guia com imagens |
+| `guia.html`, `guia.pdf` | o guia com imagens; o PDF é para enviar |
 | `tokens.json` | cores, letra, medidas e tempos |
-| `logo/` | ícone da app e símbolo para fundo claro, escuro e uma só cor |
+| `logo/` | o logo em todos os formatos e o programa que os cria |
 | `letra/` | Familjen Grotesk e a sua licença, que permite uso comercial |
 | `ecras/` | a app, em claro e escuro |
 
