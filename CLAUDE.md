@@ -25,6 +25,7 @@
 - Calorias em `frontend/src/lib/nutrition.ts`, no cliente, para rever sem rede. `nutritionStatus` (`db/queries.ts`) diz a fase, a meta em vigor e se há revisão. `Phase` e `NutritionTarget` (app `nutrition`) seguem no `sync/`. Uma meta nunca se altera: cada decisão, mesmo recusada, é uma linha nova.
 - Na app as fases chamam-se Bulking, Cutting e Manutenção (`PHASES` e `PHASE_HINTS`, em `labels.ts`), a pedido do fundador. Escolhem-se em Hoje ou em Corpo, e `/corpo/fase?tipo=cut` abre já no tipo certo.
 - Templates (66): o catálogo do fundador está em `backend/training/template_catalog.py`, em blocos com séries por nível, e os 2 primeiros em `seed.py`. Uma combinação nova é uma linha em `PROGRAMS`. Um template já criado não se altera pelo `seed`: muda-se no admin.
+- Os exercícios têm os nomes que mais se ouvem no ginásio (Leg press, Mesa flexora, Panturrilha), a pedido do fundador. A pesquisa também aceita os antigos (`SYNONYMS`, em `lib/text.ts`).
 - `PlannedExercise.notes` é a indicação de execução ("Começa pela perna mais fraca"): escreve-se no editor e aparece no treino.
 - Uma tabela nova no `sync/` tem de entrar em `SYNCED` e no `post` (`backend/training/sync.py`) e em `GymDb.synced`, numa versão nova do Dexie que apague o `cursor`: a versão anterior deitava fora o que não conhecia.
 - Fotos (`ProgressPhoto`) só com rede. O telemóvel redu-las e tira-lhes os metadados (`lib/photo.ts`). Ficam na base de dados, por decisão do fundador; antes de abrir a app a muitos utilizadores, passar para armazenamento de ficheiros.

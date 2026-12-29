@@ -10,7 +10,7 @@ import { useApp } from '../lib/context'
 import { EQUIPMENT, MUSCLES } from '../lib/labels'
 import { useAction } from '../lib/remote'
 import { back, input, page, quiet, secondary, title } from '../lib/styles'
-import { plain } from '../lib/text'
+import { matches } from '../lib/text'
 
 export function Exercises() {
   const { db } = useApp()
@@ -21,7 +21,7 @@ export function Exercises() {
   if (!exercises) return null
 
   const found = exercises
-    .filter((e) => plain(e.name).includes(plain(search)) && (!muscle || e.primary_muscle === muscle))
+    .filter((e) => matches(e.name, search) && (!muscle || e.primary_muscle === muscle))
     .toSorted((a, b) => a.name.localeCompare(b.name, 'pt'))
   const available = found.filter((e) => !e.is_archived)
   const archived = found.filter((e) => e.is_archived && !e.is_global)

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Exercise } from '../db/db'
 import { MUSCLES } from '../lib/labels'
 import { input, quiet } from '../lib/styles'
-import { plain } from '../lib/text'
+import { matches } from '../lib/text'
 
 type Props = {
   title: string
@@ -21,7 +21,7 @@ export function ExercisePicker({ title, exercises, current, onPick, onClose }: P
 
   const sameMuscle = (e: Exercise) => Number(e.primary_muscle === current?.primary_muscle)
   const found = exercises
-    .filter((e) => !e.is_archived && e.id !== current?.id && plain(e.name).includes(plain(search)))
+    .filter((e) => !e.is_archived && e.id !== current?.id && matches(e.name, search))
     // Os do mesmo músculo primeiro: é o que se procura quando a máquina está ocupada.
     .toSorted((a, b) => sameMuscle(b) - sameMuscle(a) || a.name.localeCompare(b.name, 'pt'))
 

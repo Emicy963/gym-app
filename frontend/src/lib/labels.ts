@@ -14,7 +14,7 @@ export const MUSCLES: Record<string, string> = {
   quads: 'Quadríceps',
   hamstrings: 'Posteriores',
   glutes: 'Glúteos',
-  calves: 'Gémeos',
+  calves: 'Panturrilhas',
 }
 
 export const EQUIPMENT: Record<string, string> = {

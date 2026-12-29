@@ -201,11 +201,11 @@ def test_admin_shows_templates_but_not_athletes_data(admin_client, ana):
 
 def test_seed_is_complete_and_repeatable(db):
     call_command("seed")
-    Exercise.objects.filter(name="Hip thrust").update(is_archived=True)
+    Exercise.objects.filter(name="Elevação pélvica (hip thrust)").update(is_archived=True)
     before = [m.objects.count() for m in (Exercise, Program, PlannedExercise)]
     call_command("seed")
     assert before == [m.objects.count() for m in (Exercise, Program, PlannedExercise)]
-    assert Exercise.objects.get(name="Hip thrust").is_archived
+    assert Exercise.objects.get(name="Elevação pélvica (hip thrust)").is_archived
     assert Exercise.objects.count() >= 60
     templates = Program.objects.filter(owner=None)
     assert templates.count() == 66

@@ -24,7 +24,7 @@ class Muscle(models.TextChoices):
     QUADS = "quads", "Quadríceps"
     HAMSTRINGS = "hamstrings", "Posteriores"
     GLUTES = "glutes", "Glúteos"
-    CALVES = "calves", "Gémeos"
+    CALVES = "calves", "Panturrilhas"
 
 
 class Equipment(models.TextChoices):
