@@ -1,12 +1,16 @@
+import secrets
+from datetime import timedelta
+
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.db.models.functions import Lower
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare, salted_hmac
 
 # Mudar quando o texto do consentimento mudar.
-CONSENT_VERSION = "2026-12"
+CONSENT_VERSION = "2026-12-29"
 
 
 class UserManager(BaseUserManager):
@@ -63,11 +67,69 @@ class User(AbstractUser):
                 Profile.objects.create(user=self, role=role)
 
 
+class PasswordReset(models.Model):
+    """Um código enviado por email. Só vale o mais recente de cada conta."""
+
+    LIFETIME = timedelta(minutes=15)
+    MAX_ATTEMPTS = 5
+    MAX_PER_HOUR = 3
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="password_resets")
+    # HMAC com a chave do servidor: 6 algarismos só com hash adivinhavam-se num instante.
+    code_hash = models.CharField(max_length=64)
+    created_at = models.DateTimeField(default=timezone.now)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    used_at = models.DateTimeField(null=True)
+
+    def __str__(self):
+        return f"{self.user} · {self.created_at:%Y-%m-%d %H:%M}"
+
+    @staticmethod
+    def hash_code(user, code):
+        return salted_hmac(f"password-reset-{user.pk}", code, algorithm="sha256").hexdigest()
+
+    @classmethod
+    @transaction.atomic
+    def issue(cls, user):
+        """Devolve um código novo, ou None se a conta já pediu demasiados."""
+        # Um pedido de cada vez por conta, senão dois ao mesmo tempo passavam o limite.
+        User.objects.select_for_update().get(pk=user.pk)
+        now = timezone.now()
+        user.password_resets.filter(created_at__lt=now - timedelta(hours=1)).delete()
+        if user.password_resets.count() >= cls.MAX_PER_HOUR:
+            return None
+        code = f"{secrets.randbelow(10**6):06}"
+        cls.objects.create(user=user, code_hash=cls.hash_code(user, code))
+        return code
+
+    @classmethod
+    @transaction.atomic
+    def redeem(cls, user, code):
+        """Gasta uma tentativa, mesmo que falhe, e diz se o código serve."""
+        User.objects.select_for_update().get(pk=user.pk)
+        reset = user.password_resets.order_by("-created_at", "-pk").first()
+        if (
+            reset is None
+            or reset.used_at
+            or reset.attempts >= cls.MAX_ATTEMPTS
+            or reset.created_at < timezone.now() - cls.LIFETIME
+        ):
+            return False
+        reset.attempts += 1
+        valid = constant_time_compare(reset.code_hash, cls.hash_code(user, code))
+        if valid:
+            reset.used_at = timezone.now()
+        reset.save(update_fields=["attempts", "used_at"])
+        return valid
+
+
 class WaitingEmail(models.Model):
     """Quem pediu novidades na página de apresentação (frontend/public/conhece)."""
 
     email = models.EmailField("email", unique=True)
     consent_at = models.DateTimeField("autorizou em", auto_now_add=True)
+    # Quem foi convidado pode criar conta com este email.
+    invited_at = models.DateTimeField("convidado em", null=True, blank=True)
 
     class Meta:
         verbose_name = "email da lista de espera"

@@ -22,3 +22,8 @@ services:
         sync: false
       - key: DJANGO_REGISTRATION_EMAILS
         sync: false
+      # Emails (Brevo). Sem as duas, a app funciona mas não envia nada.
+      - key: BREVO_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false

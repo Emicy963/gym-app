@@ -15,7 +15,7 @@ from config.api import router
 from nutrition.models import NutritionTarget, Phase
 from training.models import Exercise, PlannedExercise, Program, Session, SetLog, TrainingDay
 
-PUBLIC = {"csrf", "register", "login", "waiting-list"}
+PUBLIC = {"csrf", "register", "login", "reset", "reset-confirm", "waiting-list"}
 # Fora do router: `me`, `password`, `export` e `logout` só tocam no próprio; `sync` está em
 # test_sync.py e `export-photos` em test_photos.py.
 OTHER_ROUTES = {"me", "password", "export", "export-photos", "logout", "sync"}

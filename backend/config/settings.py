@@ -68,6 +68,13 @@ REGISTRATION_EMAILS = os.environ.get("DJANGO_REGISTRATION_EMAILS")
 if REGISTRATION_EMAILS is not None:
     REGISTRATION_EMAILS = {e.strip().lower() for e in REGISTRATION_EMAILS.split(",")} - {""}
 
+# Emails: recuperar a palavra-passe e convidar a lista de espera. Sem as duas, nada se envia.
+BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
+DEFAULT_FROM_EMAIL = f"Sópeso <{os.environ.get('EMAIL_FROM', '')}>"
+EMAIL_ENABLED = bool(BREVO_API_KEY and os.environ.get("EMAIL_FROM"))
+EMAIL_BACKEND = "core.mail.BrevoBackend"
+APP_URL = "https://sopeso.vercel.app"
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": f"django.contrib.auth.password_validation.{name}"}
     for name in (
@@ -124,6 +131,6 @@ REST_FRAMEWORK = {
     # shortcut: contadores em memória, por processo. O Dockerfile usa um só worker; com mais,
     # passar a uma cache partilhada.
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
-    "DEFAULT_THROTTLE_RATES": {"auth": "10/min", "waiting": "30/min"},
+    "DEFAULT_THROTTLE_RATES": {"auth": "10/min", "waiting": "30/min", "reset": "20/min"},
     "NUM_PROXIES": NUM_PROXIES,
 }

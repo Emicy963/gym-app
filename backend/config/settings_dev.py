@@ -15,3 +15,10 @@ DEBUG = True
 SESSION_COOKIE_SECURE = False
 CSRF_COOKIE_SECURE = False
 SECURE_SSL_REDIRECT = False
+# Nunca sai um email a sério: aparece no terminal ou, nos testes do browser, numa pasta.
+EMAIL_ENABLED = True
+DEFAULT_FROM_EMAIL = "Sópeso <dev@example.com>"
+EMAIL_FILE_PATH = os.environ.get("EMAIL_FILE_PATH")
+EMAIL_BACKEND = (
+    f"django.core.mail.backends.{'filebased' if EMAIL_FILE_PATH else 'console'}.EmailBackend"
+)

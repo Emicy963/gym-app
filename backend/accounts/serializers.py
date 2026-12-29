@@ -3,7 +3,7 @@ from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
-from .models import Profile, User
+from .models import Profile, User, WaitingEmail
 
 
 class LoginSerializer(serializers.Serializer):
@@ -17,7 +17,8 @@ class RegisterSerializer(LoginSerializer):
     def validate_email(self, value):
         value = value.lower()
         allowed = settings.REGISTRATION_EMAILS
-        if allowed is not None and value not in allowed:
+        invited = WaitingEmail.objects.filter(email=value).exclude(invited_at=None)
+        if allowed is not None and value not in allowed and not invited.exists():
             raise serializers.ValidationError("O registo está fechado: este email não tem convite.")
         if User.objects.filter(email=value).exists():
             raise serializers.ValidationError("Já existe uma conta com este email.")
@@ -29,6 +30,22 @@ class RegisterSerializer(LoginSerializer):
         return value
 
     def validate(self, attrs):
+        try:
+            password_validation.validate_password(attrs["password"], User(email=attrs["email"]))
+        except DjangoValidationError as error:
+            raise serializers.ValidationError({"password": error.messages}) from error
+        return attrs
+
+
+class ResetSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class ResetConfirmSerializer(LoginSerializer):
+    code = serializers.RegexField(r"^\d{6}\Z", error_messages={"invalid": "São 6 algarismos."})
+
+    def validate(self, attrs):
+        # Antes de procurar a conta: a resposta é igual, exista ou não.
         try:
             password_validation.validate_password(attrs["password"], User(email=attrs["email"]))
         except DjangoValidationError as error:

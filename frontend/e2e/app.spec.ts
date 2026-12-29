@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs'
+
 import { expect, type Page, test } from '@playwright/test'
 
 const PASSWORD = 'percurso-de-teste-5531'
@@ -5,7 +7,7 @@ const PASSWORD = 'percurso-de-teste-5531'
 async function register(page: Page, email: string) {
   await page.goto('/')
   await page.getByRole('button', { name: 'Ainda não tenho conta' }).click()
-  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Email', { exact: true }).fill(email)
   await page.getByLabel('Palavra-passe').fill(PASSWORD)
   await page.getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Criar conta' }).click()
@@ -106,7 +108,7 @@ test('treinar sem rede, fechar a app e sincronizar depois', async ({ page, conte
   const other = await browser.newContext()
   const second = await other.newPage()
   await second.goto('/')
-  await second.getByLabel('Email').fill('offline@example.com')
+  await second.getByLabel('Email', { exact: true }).fill('offline@example.com')
   await second.getByLabel('Palavra-passe').fill(PASSWORD)
   await second.getByRole('button', { name: 'Entrar' }).click()
   await second.getByRole('link', { name: 'Progresso' }).click()
@@ -498,7 +500,7 @@ test('mudar a palavra-passe obriga os outros aparelhos a entrar de novo', async 
   await register(page, email)
   const other = await browser.newPage()
   await other.goto('/')
-  await other.getByLabel('Email').fill(email)
+  await other.getByLabel('Email', { exact: true }).fill(email)
   await other.getByLabel('Palavra-passe').fill(PASSWORD)
   await other.getByRole('button', { name: 'Entrar' }).click()
   await expect(other.getByText('Sincronizado')).toBeVisible()
@@ -571,4 +573,40 @@ test('a página de apresentação mostra os planos e recebe o email', async ({ p
   await leave.getByRole('button').click()
   await expect(leave.getByRole('status')).toHaveText('O teu email já não está na lista.')
   await expect(page.locator('#barra .posto')).toHaveCount(7)
+})
+
+test('recuperar a palavra-passe com o código do email', async ({ page, browser }) => {
+  const email = 'esqueci@example.com'
+  await register(page, email)
+  const other = await browser.newPage()
+  await other.goto('/')
+  await other.getByLabel('Email', { exact: true }).fill(email)
+  await other.getByRole('button', { name: 'Esqueci-me da palavra-passe' }).click()
+  await expect(other.getByLabel('Email', { exact: true })).toHaveValue(email)
+  await other.getByRole('button', { name: 'Enviar código' }).click()
+  await expect(other.getByText(`Se ${email} tiver conta`)).toBeVisible()
+
+  await expect(other.getByLabel('Código de 6 algarismos')).toHaveValue('')
+
+  const folder = 'test-results/emails'
+  const sent = () =>
+    readdirSync(folder)
+      .map((name) => readFileSync(`${folder}/${name}`, 'utf8'))
+      .find((text) => text.includes(`To: ${email}`))
+  await expect.poll(sent).toBeTruthy()
+  const code = sent()!.match(/^(\d{6})\r?$/m)![1]
+
+  await other.getByLabel('Código de 6 algarismos').fill(code === '000000' ? '111111' : '000000')
+  await other.getByLabel('Palavra-passe nova').fill('outra-palavra-longa-7')
+  await other.getByRole('button', { name: 'Guardar e entrar' }).click()
+  await expect(other.getByText('Código errado ou fora do prazo.')).toBeVisible()
+  await other.getByLabel('Código de 6 algarismos').fill(code)
+  await other.getByRole('button', { name: 'Guardar e entrar' }).click()
+  await expect(other.getByText('Sincronizado')).toBeVisible()
+
+  // O aparelho que já lá estava descobre, ao voltar a abrir a app, que tem de entrar de novo.
+  await page.reload()
+  await page.getByRole('link', { name: 'Perfil' }).click()
+  await expect(page.getByText('A sessão expirou.')).toBeVisible()
+  await other.close()
 })

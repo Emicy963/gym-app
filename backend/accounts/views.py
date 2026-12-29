@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.http import HttpResponse
@@ -13,18 +14,21 @@ from rest_framework.views import APIView
 
 from body.models import ProgressPhoto
 from body.serializers import PhotoSerializer
+from core.mail import send_later
 from training.models import Exercise, Program
 from training.serializers import ExerciseSerializer, ProgramSerializer
 from training.sync import owned_rows
 
 from .authentication import AnonymousCsrfAuthentication
-from .models import CONSENT_VERSION, User, WaitingEmail
+from .models import CONSENT_VERSION, PasswordReset, User, WaitingEmail
 from .serializers import (
     JoinWaitingSerializer,
     LoginSerializer,
     MeSerializer,
     PasswordSerializer,
     RegisterSerializer,
+    ResetConfirmSerializer,
+    ResetSerializer,
     WaitingSerializer,
 )
 
@@ -71,6 +75,57 @@ class LoginView(APIView):
         )
         if user is None:
             raise ValidationError({"detail": "Email ou palavra-passe incorretos."})
+        login(request, user)
+        return Response(MeSerializer(user.profile).data)
+
+
+RESET_EMAIL = """O teu código para mudar a palavra-passe da Sópeso:
+
+{code}
+
+Escreve-o na app nos próximos 15 minutos. Se não foste tu a pedir, ignora este email: ninguém \
+entra na tua conta sem o código. Nunca o digas a ninguém."""
+
+
+def resettable(email):
+    # Os administradores recuperam a conta no servidor: o email não pode ser a chave do admin.
+    return User.objects.filter(email=email.lower(), is_active=True, is_staff=False).first()
+
+
+class ResetView(APIView):
+    """Pede um código. A resposta é sempre a mesma: não diz se o email tem conta."""
+
+    authentication_classes = [AnonymousCsrfAuthentication]
+    permission_classes = [AllowAny]
+    throttle_scope = "reset"
+
+    def post(self, request):
+        if not settings.EMAIL_ENABLED:
+            raise ValidationError({"detail": "A recuperação por email ainda não está disponível."})
+        serializer = ResetSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = resettable(serializer.validated_data["email"])
+        code = user and PasswordReset.issue(user)
+        if code:
+            send_later("O teu código da Sópeso", RESET_EMAIL.format(code=code), user.email)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ResetConfirmView(APIView):
+    authentication_classes = [AnonymousCsrfAuthentication]
+    permission_classes = [AllowAny]
+    throttle_scope = "reset"
+
+    def post(self, request):
+        serializer = ResetConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        user = resettable(data["email"])
+        if user is None or not PasswordReset.redeem(user, data["code"]):
+            raise ValidationError({"code": ["Código errado ou fora do prazo. Podes pedir outro."]})
+        # Mudar a palavra-passe fecha as sessões de todos os aparelhos.
+        user.set_password(data["password"])
+        user.save(update_fields=["password"])
         login(request, user)
         return Response(MeSerializer(user.profile).data)
 
