@@ -6,6 +6,8 @@ As versões até à `0.9.0` foram escritas depois, a partir do histórico.
 
 ## [Por lançar]
 
+## [0.12.0] - 2026-12-31
+
 ### Adicionado
 - Quem cria conta recebe um email de boas-vindas, com os primeiros passos.
 - Ecrã de boas-vindas, antes de entrar ou criar conta.
