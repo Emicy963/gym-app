@@ -24,7 +24,7 @@ class TrainingDayInline(admin.TabularInline):
 
 @admin.register(Program)
 class TemplateAdmin(admin.ModelAdmin):
-    fields = ["name", "description"]
+    fields = ["name", "description", "level", "focus"]
     inlines = [TrainingDayInline]
 
     def get_queryset(self, request):

@@ -13,6 +13,10 @@ As versões até à `0.9.0` foram escritas depois, a partir do histórico.
 - Peso, repetições e RIR ocupam menos espaço no ecrã de treino, para se ler o conselho sem deslizar.
 - "Opções" da série passou para o fim da linha das séries.
 
+### Corrigido
+- Mudar a data em Corpo já não apaga o peso e as medidas que estavas a escrever.
+- Um template criado no admin tem experiência e foco, e aparece na pesquisa de planos.
+
 ## [0.9.0] - 2026-12-29
 
 ### Adicionado

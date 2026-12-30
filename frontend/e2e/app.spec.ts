@@ -371,6 +371,8 @@ test('registar peso e medidas sem rede, e guardar uma foto sem a localização',
     day.setUTCDate(day.getUTCDate() - days)
     return day.toISOString().slice(0, 10)
   }
+  await date.fill(back(2))
+  await expect(page.getByLabel('Peso (kg)')).toHaveValue('8')
   for (const [days, kg] of [[2, '82,4'], [1, '82,0'], [0, '82,5']] as const) {
     await date.fill(back(days))
     await page.getByLabel('Peso (kg)').fill(kg)

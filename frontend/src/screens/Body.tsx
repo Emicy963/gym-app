@@ -62,7 +62,8 @@ export function Body() {
       <Weight days={days} today={today} />
       {adding || !days.length ? (
         <EntryForm
-          key={`${date} ${current?.client_updated_at}`}
+          // Sem a data: mudar de dia não pode apagar o que já se escreveu.
+          key={`${current?.id} ${current?.client_updated_at}`}
           date={date}
           today={today}
           current={current}
