@@ -69,6 +69,10 @@
 - A app nunca propõe menos do que o gasto em repouso, e não calcula metas para menores de 18 anos.
 - O ritmo alvo guarda-se em % do peso.
 
+### Testes no GitHub
+
+Cada envio para `develop` ou `main`, e cada pull request, corre todos os testes, incluindo os do browser (`.github/workflows/testes.yml`). Só se lança `main` com `develop` a verde.
+
 ### Comandos
 
 Preparação, a partir da raiz (o `python` do terminal pode ser o do MSYS2, que não serve; usar `py -3.13`):
