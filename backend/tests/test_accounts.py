@@ -4,7 +4,7 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from accounts.models import CONSENT_VERSION, User
-from training.models import Exercise
+from training.models import Exercise, Program
 
 from .conftest import PASSWORD
 
@@ -206,3 +206,13 @@ def test_admin_pages_work(admin_client, ana):
     )
     assert response.status_code == 302
     assert User.objects.get(email="aluno@example.com").profile.role == "athlete"
+
+
+def test_template_made_in_admin_can_be_found_by_level_and_focus(admin_client):
+    # Sem experiência e foco, a pesquisa de planos da app nunca o mostrava.
+    data = {"name": "Novo", "level": "beginner", "focus": "balanced", "days-TOTAL_FORMS": 0}
+    data["days-INITIAL_FORMS"] = 0
+    response = admin_client.post(reverse("admin:training_program_add"), data)
+    assert response.status_code == 302
+    template = Program.objects.get(name="Novo")
+    assert (template.level, template.focus, template.owner) == ("beginner", "balanced", None)
