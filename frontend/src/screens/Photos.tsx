@@ -152,8 +152,8 @@ function Upload({ first, onChange }: { first: boolean; onChange: () => void }) {
   const [today] = useState(() => localDate(new Date()))
   const [unreadable, setUnreadable] = useState(false)
   // Também se volta a perguntar a quem autorizou um texto mais antigo.
-  const [asking, setAsking] = useState(first)
-  if (!asking && error instanceof ApiError && error.fields.consent) setAsking(true)
+  const [outdated, setOutdated] = useState(false)
+  if (!outdated && error instanceof ApiError && error.fields.consent) setOutdated(true)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -175,6 +175,7 @@ function Upload({ first, onChange }: { first: boolean; onChange: () => void }) {
     }
     if (await run(() => api('POST', 'photos/', { body }))) {
       target.reset()
+      setOutdated(false)
       onChange()
     }
   }
@@ -194,7 +195,7 @@ function Upload({ first, onChange }: { first: boolean; onChange: () => void }) {
         required
         className="min-h-12 w-full text-[15px] text-soft file:mr-3 file:min-h-11 file:rounded-xl file:border-2 file:border-solid file:border-ink file:bg-transparent file:px-4 file:font-bold file:text-ink"
       />
-      {asking && (
+      {(first || outdated) && (
         <label className="flex items-start gap-3 text-[15px] text-soft">
           <input type="checkbox" name="consent" required className="size-6 shrink-0 accent-mark" />
           <span>
