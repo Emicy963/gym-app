@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 import dj_database_url
+from botocore.config import Config
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -59,6 +60,32 @@ DATABASES = {
     "default": dj_database_url.parse(
         os.environ["DATABASE_URL"], conn_max_age=60, conn_health_checks=True
     )
+}
+
+# As fotos de progresso ficam no Cloudflare R2, num bucket privado: só este servidor as lê.
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    "photos": {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "endpoint_url": os.environ["R2_ENDPOINT"],
+            "bucket_name": os.environ["R2_BUCKET"],
+            "access_key": os.environ["R2_ACCESS_KEY_ID"],
+            "secret_key": os.environ["R2_SECRET_ACCESS_KEY"],
+            "region_name": "auto",
+            "client_config": Config(
+                signature_version="s3v4",
+                s3={"addressing_style": "path"},
+                connect_timeout=5,
+                read_timeout=15,
+                retries={"total_max_attempts": 2},
+                # A documentação do R2 não garante as verificações que o boto3 junta por defeito.
+                request_checksum_calculation="when_required",
+                response_checksum_validation="when_required",
+            ),
+        },
+    },
 }
 
 AUTH_USER_MODEL = "accounts.User"

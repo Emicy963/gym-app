@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Field } from '../components/Field'
 import { SelectField } from '../components/SelectField'
-import { api } from '../lib/api'
+import { api, ApiError } from '../lib/api'
 import { localDate, longDate } from '../lib/dates'
 import { POSES } from '../lib/labels'
 import { shrinkPhoto } from '../lib/photo'
@@ -151,6 +151,9 @@ function Upload({ first, onChange }: { first: boolean; onChange: () => void }) {
   const { run, busy, error } = useAction()
   const [today] = useState(() => localDate(new Date()))
   const [unreadable, setUnreadable] = useState(false)
+  // Também se volta a perguntar a quem autorizou um texto mais antigo.
+  const [outdated, setOutdated] = useState(false)
+  if (!outdated && error instanceof ApiError && error.fields.consent) setOutdated(true)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -172,6 +175,7 @@ function Upload({ first, onChange }: { first: boolean; onChange: () => void }) {
     }
     if (await run(() => api('POST', 'photos/', { body }))) {
       target.reset()
+      setOutdated(false)
       onChange()
     }
   }
@@ -191,12 +195,13 @@ function Upload({ first, onChange }: { first: boolean; onChange: () => void }) {
         required
         className="min-h-12 w-full text-[15px] text-soft file:mr-3 file:min-h-11 file:rounded-xl file:border-2 file:border-solid file:border-ink file:bg-transparent file:px-4 file:font-bold file:text-ink"
       />
-      {first && (
+      {(first || outdated) && (
         <label className="flex items-start gap-3 text-[15px] text-soft">
           <input type="checkbox" name="consent" required className="size-6 shrink-0 accent-mark" />
           <span>
-            Autorizo a app a guardar as minhas fotos de progresso. Nenhum outro
-            utilizador as pode ver, e posso apagá-las ou descarregá-las quando quiser.
+            Autorizo a app a guardar as minhas fotos de progresso no Cloudflare, na União Europeia.
+            Nenhum outro utilizador as pode ver, e posso apagá-las ou descarregá-las quando quiser.
+            As que apagar saem das cópias de segurança em 30 dias.
           </span>
         </label>
       )}

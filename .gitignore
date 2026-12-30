@@ -5,6 +5,7 @@ __pycache__/
 node_modules/
 dist/
 staticfiles/
+backend/media/
 coverage/
 test-results/
 .env

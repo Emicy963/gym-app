@@ -95,6 +95,7 @@ class UserAdmin(BaseUserAdmin):
         "consent_at",
         "consent_version",
         "photo_consent_at",
+        "photo_consent_version",
     ]
     fieldsets = [
         (None, {"fields": ["email", "password"]}),

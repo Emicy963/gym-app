@@ -266,6 +266,7 @@ class ExportView(APIView):
                     "consent_at": user.consent_at,
                     "consent_version": user.consent_version,
                     "photo_consent_at": user.photo_consent_at,
+                    "photo_consent_version": user.photo_consent_version,
                 },
                 "exercises": ExerciseSerializer(Exercise.objects.owned_by(user), many=True).data,
                 "programs": ProgramSerializer(Program.objects.owned_by(user), many=True).data,

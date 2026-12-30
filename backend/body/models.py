@@ -1,8 +1,14 @@
 from decimal import Decimal
+from functools import partial
+from uuid import uuid4
 
 from django.conf import settings
+from django.core.files.base import ContentFile
+from django.core.files.storage import storages
 from django.core.validators import MaxValueValidator, MinValueValidator
-from django.db import models
+from django.db import models, transaction
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 
 from core.ownership import OwnedQuerySet
 from training.models import SyncedModel
@@ -73,6 +79,19 @@ class BodyMetric(SyncedModel):
         return str(self.date)
 
 
+def store_photo(image):
+    """Guarda o ficheiro e devolve o nome, que não diz de quem é nem de quando."""
+    return storages["photos"].save(f"fotos/{uuid4()}.jpg", ContentFile(image))
+
+
+def discard_photo(name):
+    """Só depois de a base de dados confirmar, para nunca haver uma foto sem ficheiro."""
+    # shortcut: se o R2 falhar aqui, o erro fica no registo do servidor e o ficheiro por apagar;
+    # com muitos utilizadores, comparar o bucket com a base de dados de tempos a tempos.
+    if name:
+        transaction.on_commit(partial(storages["photos"].delete, name), robust=True)
+
+
 class ProgressPhoto(models.Model):
     class Pose(models.TextChoices):
         FRONT = "front", "Frente"
@@ -86,9 +105,10 @@ class ProgressPhoto(models.Model):
     )
     date = models.DateField("data")
     pose = models.CharField("pose", max_length=5, choices=Pose)
-    # shortcut: JPEG na base de dados, sem mais nenhum serviço; mudar para armazenamento de
-    # ficheiros antes de abrir a app a muitos utilizadores (o Neon grátis tem 1 GB).
-    image = models.BinaryField("imagem")
+    file = models.CharField("ficheiro", max_length=60, blank=True, db_default="", default="")
+    # shortcut: as fotos antigas ainda estão aqui; apagar a coluna quando `move_photos` as tiver
+    # passado todas e o fundador confirmar.
+    image = models.BinaryField("imagem", null=True)
 
     objects = OwnedQuerySet.as_manager()
 
@@ -105,3 +125,15 @@ class ProgressPhoto(models.Model):
 
     def __str__(self):
         return f"{self.date} · {self.get_pose_display()}"
+
+    def read(self):
+        if not self.file:
+            return bytes(self.image)
+        with storages["photos"].open(self.file) as file:
+            return file.read()
+
+
+@receiver(post_delete, sender=ProgressPhoto)
+def discard_deleted_photo(instance, **kwargs):
+    """Num sinal, para apanhar também a eliminação da conta, na app e no admin."""
+    discard_photo(instance.file)

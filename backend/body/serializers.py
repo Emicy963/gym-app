@@ -3,6 +3,8 @@ import binascii
 
 from rest_framework import serializers
 
+from accounts.models import PHOTO_CONSENT_VERSION
+
 from .models import ProgressPhoto
 
 # O cliente reduz as fotos para cerca de 200 KB.
@@ -38,6 +40,7 @@ class PhotoSerializer(serializers.ModelSerializer):
         fields = ["id", "date", "pose", "image", "consent"]
 
     def validate_consent(self, value):
-        if not value and not self.context["request"].user.photo_consent_at:
+        given = self.context["request"].user.photo_consent_version
+        if not value and given != PHOTO_CONSENT_VERSION:
             raise serializers.ValidationError("Falta autorizares a app a guardar as tuas fotos.")
         return value

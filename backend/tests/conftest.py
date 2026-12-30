@@ -17,6 +17,12 @@ def fast_password_hasher(settings):
     settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 
+@pytest.fixture(autouse=True)
+def photos_in_memory(settings):
+    memory = {"BACKEND": "django.core.files.storage.InMemoryStorage"}
+    settings.STORAGES = {**settings.STORAGES, "photos": memory}
+
+
 @pytest.fixture
 def ana(db):
     return User.objects.create_user("ana@example.com", PASSWORD)
