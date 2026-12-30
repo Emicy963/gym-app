@@ -4,50 +4,144 @@ import { Link } from 'react-router'
 
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Field } from '../components/Field'
-import { SelectField } from '../components/SelectField'
-import { nutritionStatus } from '../db/queries'
+import { trainingHistory } from '../db/queries'
 import { api, ApiError } from '../lib/api'
 import { oneDecimal } from '../lib/body'
 import { useApp } from '../lib/context'
 import { localDate } from '../lib/dates'
 import { formatDecimal } from '../lib/decimal'
 import { ACTIVITY_LEVELS, SEXES } from '../lib/labels'
-import { type Athlete, bmi } from '../lib/nutrition'
+import { ageOn, type Athlete } from '../lib/nutrition'
+import { totals } from '../lib/progress'
 import { useAction, useRemote } from '../lib/remote'
-import { back, card, page, primary, quiet, secondary, title } from '../lib/styles'
-import { readTheme, saveTheme, type ThemeChoice } from '../lib/theme'
+import {
+  back,
+  card,
+  header,
+  heading,
+  primary,
+  quiet,
+  secondary,
+  segment,
+  segments,
+  title,
+} from '../lib/styles'
+import { readTheme, saveTheme, type ThemeChoice, useTone } from '../lib/theme'
 
-const UNSET: [string, string] = ['', 'Por preencher']
+const row = 'flex min-h-12.5 w-full items-center justify-between gap-3 text-left'
+const ROWS = 'flex flex-col rounded-[22px] bg-surface px-4.5 pt-4 pb-2 *:not-first:not-last:border-b *:border-line'
 
 export function Profile() {
-  const { account, leave } = useApp()
+  const { account, db, leave } = useApp()
   const me = useRemote<Athlete>('me/')
   const [message, setMessage] = useState<string>()
+  const done = useLiveQuery(async () => totals(await trainingHistory(db)), [db])
+  useTone(undefined)
+  if (!done) return null
 
   return (
-    <main className={page}>
-      <header className="flex flex-col">
-        <Link to="/" className={back}>
-          ‹ Hoje
-        </Link>
-        <h1 className={title}>Perfil</h1>
-        <p className="text-[15px] text-soft">{account.email}</p>
+    <main className="mx-auto max-w-md animate-enter">
+      <header className={header}>
+        <div className="flex items-center justify-between gap-4">
+          <Link to="/" className={`${back} text-onfield!`}>
+            ‹ Hoje
+          </Link>
+          <p className="min-w-0 truncate text-[15px]">{account.email}</p>
+        </div>
+        {done.workouts ? (
+          <>
+            <h1 className="num text-[26px] leading-tight font-bold tracking-[-0.02em] text-title">
+              <span className="block text-[132px] leading-[0.86] tracking-[-0.055em]">
+                {done.workouts}
+              </span>{' '}
+              <span className="mt-3 block">{done.workouts === 1 ? 'treino feito' : 'treinos feitos'}</span>
+            </h1>
+            <dl className="num grid grid-cols-3 gap-3">
+              {[
+                [done.sets, done.sets === 1 ? 'série' : 'séries'],
+                [
+                  `${formatDecimal(done.tonnes < 10 ? oneDecimal(done.tonnes) : Math.round(done.tonnes))} t`,
+                  'levantadas',
+                ],
+                [done.weeks, done.weeks === 1 ? 'semana ativa' : 'semanas ativas'],
+              ].map(([value, name]) => (
+                <div key={name} className="flex flex-col-reverse justify-end">
+                  <dt className="text-[15px]">{name}</dt>
+                  <dd className="text-3xl leading-tight font-bold tracking-[-0.02em]">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </>
+        ) : (
+          <>
+            <h1 className={`${title} text-title`}>Falta o primeiro disco.</h1>
+            <p>Acaba um treino e os teus números aparecem aqui.</p>
+          </>
+        )}
       </header>
-      {me.data ? <Details me={me.data} /> : <ErrorMessage error={me.error} onRetry={me.retry} />}
-      <Appearance />
-      <Help />
-      <Export />
-      <ChangePassword />
-      <button type="button" onClick={async () => setMessage(await leave())} className={secondary}>
-        Sair
-      </button>
-      {message && (
-        <p role="alert" className="text-sm text-alert">
-          {message}
-        </p>
-      )}
-      <DeleteAccount />
+
+      <div className="flex flex-col gap-5 px-6 pt-5.5 pb-8">
+        <section className={ROWS}>
+          <div className="flex items-center justify-between">
+            <h2 className={heading}>Os teus dados</h2>
+            <Link to="/perfil/dados" className={`${quiet} flex items-center`}>
+              Editar
+            </Link>
+          </div>
+          {me.data ? (
+            <Details me={me.data} />
+          ) : (
+            <ErrorMessage error={me.error} onRetry={me.retry} />
+          )}
+        </section>
+        <Appearance />
+        <section className={ROWS}>
+          <h2 className={heading}>Conta</h2>
+          <Help />
+          <ChangePassword />
+          <Export />
+        </section>
+        <div className="flex flex-col gap-1.5">
+          <button type="button" onClick={async () => setMessage(await leave())} className={secondary}>
+            Sair
+          </button>
+          {message && (
+            <p role="alert" className="text-sm text-alert">
+              {message}
+            </p>
+          )}
+          <DeleteAccount />
+        </div>
+      </div>
     </main>
+  )
+}
+
+function Details({ me }: { me: Athlete }) {
+  const [today] = useState(() => localDate(new Date()))
+  const rows = [
+    ['Sexo', SEXES[me.sex]],
+    ['Idade', me.birth_date && `${ageOn(me.birth_date, today)} anos`],
+    ['Altura', me.height_cm && `${me.height_cm} cm`],
+    ['Atividade', ACTIVITY_LEVELS[me.activity_level]],
+  ]
+  return (
+    <dl className="*:not-last:border-b *:border-line">
+      {rows.map(([name, value]) => (
+        <div key={name} className={row}>
+          <dt className="text-soft">{name}</dt>
+          <dd className={value ? 'font-bold' : 'text-soft'}>{value || 'Por preencher'}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function Chevron() {
+  return (
+    <span aria-hidden="true" className="text-2xl leading-none text-soft group-open:rotate-90">
+      ›
+    </span>
   )
 }
 
@@ -62,11 +156,12 @@ const HELP: [string, string][] = [
 
 function Help() {
   return (
-    <details className={card}>
-      <summary className="flex min-h-11 cursor-pointer items-center text-[22px] leading-tight font-bold">
+    <details className="group">
+      <summary className={`${row} cursor-pointer`}>
         Como usar a app
+        <Chevron />
       </summary>
-      <dl className="mt-3 flex flex-col gap-3">
+      <dl className="mt-1 mb-4 flex flex-col gap-3">
         {HELP.map(([name, text]) => (
           <div key={name}>
             <dt className="font-bold">{name}</dt>
@@ -75,81 +170,6 @@ function Help() {
         ))}
       </dl>
     </details>
-  )
-}
-
-function Details({ me }: { me: Athlete }) {
-  const { run, busy, error } = useAction()
-  const [saved, setSaved] = useState(false)
-  const errors = error instanceof ApiError && error.status === 400 ? error.fields : {}
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    const body = {
-      sex: form.get('sex'),
-      birth_date: form.get('birth_date') || null,
-      height_cm: form.get('height_cm') || null,
-      activity_level: form.get('activity_level'),
-    }
-    setSaved(await run(() => api('PATCH', 'me/', { body })))
-  }
-
-  return (
-    <form onSubmit={submit} onChange={() => setSaved(false)} className="flex flex-col gap-4">
-      <p className="text-[15px] text-soft">
-        Serve para calcular as calorias e a proteína de cada fase. Mudá-lo não altera uma fase já
-        começada.
-      </p>
-      <SelectField
-        label="Sexo"
-        name="sex"
-        defaultValue={me.sex}
-        options={[UNSET, ...Object.entries(SEXES)]}
-      />
-      <Field
-        label="Data de nascimento"
-        name="birth_date"
-        type="date"
-        defaultValue={me.birth_date ?? ''}
-        errors={errors.birth_date}
-      />
-      <Field
-        label="Altura (cm)"
-        name="height_cm"
-        inputMode="numeric"
-        autoComplete="off"
-        defaultValue={me.height_cm ?? ''}
-        errors={errors.height_cm}
-      />
-      <SelectField
-        label="Nível de atividade"
-        name="activity_level"
-        defaultValue={me.activity_level}
-        options={[UNSET, ...Object.entries(ACTIVITY_LEVELS)]}
-      />
-      {!Object.keys(errors).length && <ErrorMessage error={error} />}
-      <button type="submit" disabled={busy} className={primary}>
-        Guardar perfil
-      </button>
-      {saved && <p role="status">Perfil guardado.</p>}
-      {me.height_cm && <Bmi height={me.height_cm} />}
-    </form>
-  )
-}
-
-function Bmi({ height }: { height: number }) {
-  const { db } = useApp()
-  const weight = useLiveQuery(
-    async () => (await nutritionStatus(db, localDate(new Date()))).weight,
-    [db],
-  )
-  if (!weight) return null
-  return (
-    <p className="text-[15px] text-soft">
-      IMC: {formatDecimal(oneDecimal(bmi(weight, height)))}. Só informativo: não distingue músculo de
-      gordura.
-    </p>
   )
 }
 
@@ -164,8 +184,8 @@ function Appearance() {
   const [choice, setChoice] = useState(readTheme)
   return (
     <fieldset>
-      <legend className="mb-1.5 text-[15px] text-soft">Aspeto</legend>
-      <div className="grid grid-cols-3 gap-1.5 rounded-[20px] bg-surface p-1.5">
+      <legend className={`${heading} mb-2`}>Aspeto</legend>
+      <div className={segments}>
         {THEMES.map(([value, text]) => (
           <button
             key={value}
@@ -175,7 +195,7 @@ function Appearance() {
               saveTheme(value)
               setChoice(value)
             }}
-            className="press min-h-12 rounded-2xl font-bold text-soft aria-pressed:bg-ink aria-pressed:text-ground"
+            className={segment}
           >
             {text}
           </button>
@@ -209,19 +229,17 @@ function Export() {
   }
 
   return (
-    <section aria-label="Os meus dados" className={card}>
-      <p className="text-[15px] text-soft">
-        Descarrega uma cópia da conta, dos planos, dos exercícios, de todos os treinos, das
-        medidas, das fases e das metas. As fotos vão num ficheiro à parte.
-      </p>
-      <button type="button" disabled={busy} onClick={download} className={secondary}>
+    <>
+      <button type="button" disabled={busy} onClick={download} className={row}>
         Exportar os meus dados
+        <Chevron />
       </button>
-      <a href="/api/v1/me/export/photos/" download className={secondary}>
+      {error !== undefined && <ErrorMessage error={error} />}
+      <a href="/api/v1/me/export/photos/" download className={row}>
         Exportar as minhas fotos
+        <Chevron />
       </a>
-      <ErrorMessage error={error} />
-    </section>
+    </>
   )
 }
 
@@ -242,16 +260,17 @@ function ChangePassword() {
   if (!open) {
     return (
       <>
-        <button type="button" onClick={() => setOpen(true)} className={secondary}>
+        <button type="button" onClick={() => setOpen(true)} className={row}>
           Mudar a palavra-passe
+          <Chevron />
         </button>
         {saved && <p role="status">Palavra-passe mudada. Os outros aparelhos têm de voltar a entrar.</p>}
       </>
     )
   }
   return (
-    <form onSubmit={submit} aria-label="Mudar a palavra-passe" className={card}>
-      <h2 className="text-[22px] leading-tight font-bold">Mudar a palavra-passe</h2>
+    <form onSubmit={submit} aria-label="Mudar a palavra-passe" className="flex flex-col gap-3 py-4">
+      <h3 className="font-bold">Mudar a palavra-passe</h3>
       <Field
         label="Palavra-passe atual"
         name="current"
@@ -265,6 +284,7 @@ function ChangePassword() {
         name="new"
         type="password"
         autoComplete="new-password"
+        hint="8 caracteres ou mais."
         minLength={8}
         required
         errors={errors.new}

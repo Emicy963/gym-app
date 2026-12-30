@@ -8,6 +8,13 @@ As versões até à `0.9.0` foram escritas depois, a partir do histórico.
 
 ### Adicionado
 - Quem cria conta recebe um email de boas-vindas, com os primeiros passos.
+- Ecrã de boas-vindas, antes de entrar ou criar conta.
+- Botão para mostrar a palavra-passe.
+- O Perfil mostra quantos treinos, séries, toneladas e semanas já fizeste.
+
+### Alterado
+- Desenho novo de criar conta, entrar, recuperar conta e Perfil. Ao criar conta, cada passo certo põe um disco na barra.
+- Os teus dados (sexo, idade, altura e atividade) têm ecrã próprio, e cada nível de atividade diz a quantos dias de treino corresponde.
 
 ## [0.11.0] - 2026-12-30
 

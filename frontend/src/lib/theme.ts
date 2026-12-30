@@ -43,12 +43,14 @@ export function watchTheme() {
 /** Dá ao ecrã a cor do dia. `filled`: a cor chega ao topo, por isso a barra de estado segue-a. */
 export function useTone(tone: number | undefined, filled = true) {
   useLayoutEffect(() => {
+    // A entrada abre por cima de outro ecrã: ao fechar, volta a cor dele.
+    const before = [document.documentElement.dataset.tone ?? String(BRAND), field] as const
     document.documentElement.dataset.tone = String(tone ?? BRAND)
     field = filled ? (tone ?? BRAND) : undefined
     applyTheme()
     return () => {
-      document.documentElement.dataset.tone = String(BRAND)
-      field = undefined
+      document.documentElement.dataset.tone = before[0]
+      field = before[1]
       applyTheme()
     }
   }, [tone, filled])

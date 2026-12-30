@@ -372,9 +372,9 @@ function Missing({ fields, weighings, today }: MissingProps) {
       <h2 className="text-[22px] leading-tight font-bold">Antes de começar</h2>
       {fields.length > 0 && (
         <>
-          <p className="text-[15px] text-soft">Falta no teu perfil: {fields.join(', ')}.</p>
-          <Link to="/perfil" className={secondary}>
-            Completar o perfil
+          <p className="text-[15px] text-soft">Falta nos teus dados: {fields.join(', ')}.</p>
+          <Link to="/perfil/dados" className={secondary}>
+            Completar os teus dados
           </Link>
         </>
       )}

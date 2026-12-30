@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 
 import type { Session, SetLog } from '../db/db'
 import type { Performance } from '../db/queries'
-import { loadProgress, records, summarize } from './progress'
+import { loadProgress, records, summarize, totals } from './progress'
 
 const day = (id: string, date: string, ...sets: [load: number, reps: number][]): Performance => ({
   session: {
@@ -45,4 +45,15 @@ test('o resumo conta as cargas que subiram e só celebra o que bateu o passado',
   expect(summary).toMatchObject({ minutes: 52, raised: 1, best: { load_kg: 82.5, reps: 9 } })
   // Repetir o mesmo não é um recorde, e a primeira vez também não.
   expect(summarize(curl[0].session, new Map([[1, curl], [4, groups.get(4)!]])).best).toBeUndefined()
+})
+
+test('totais de tudo o que já se treinou', () => {
+  // 21 e 27 de dezembro são segunda e domingo da mesma semana.
+  const history = [
+    day('c', '2026-12-27', [80, 10], [0, 12]),
+    day('b', '2026-12-21', [100, 5]),
+    day('a', '2026-12-20'),
+  ]
+  expect(totals(history)).toEqual({ workouts: 3, sets: 3, tonnes: 1.3, weeks: 2 })
+  expect(totals([])).toEqual({ workouts: 0, sets: 0, tonnes: 0, weeks: 0 })
 })

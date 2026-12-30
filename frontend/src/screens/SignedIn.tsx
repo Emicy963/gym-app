@@ -17,6 +17,7 @@ import { History } from './History'
 import { Phase } from './Phase'
 import { Photos } from './Photos'
 import { Profile } from './Profile'
+import { ProfileDetails } from './ProfileDetails'
 import { Share } from './Share'
 import { ProgramEditor } from './ProgramEditor'
 import { Programs } from './Programs'
@@ -33,6 +34,7 @@ const router = createBrowserRouter([
       { path: '/corpo', element: <Body /> },
       { path: '/exercicios', element: <Exercises /> },
       { path: '/perfil', element: <Profile /> },
+      { path: '/perfil/dados', element: <ProfileDetails /> },
     ],
   },
   { path: '/corpo/fase', element: <Phase /> },
