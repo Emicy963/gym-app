@@ -7,7 +7,7 @@ As versões até à `0.9.0` foram escritas depois, a partir do histórico.
 ## [Por lançar]
 
 ### Adicionado
-- Desenhos animados da execução dos exercícios. Aparecem em pequeno no treino, em Hoje e ao escolher um exercício, e abrem em grande ao tocar.
+- Desenhos animados da execução dos 85 exercícios do catálogo. Aparecem em pequeno no treino, em Hoje e ao escolher um exercício, e abrem em grande ao tocar.
 
 ### Alterado
 - Peso, repetições e RIR ocupam menos espaço no ecrã de treino, para se ler o conselho sem deslizar.
