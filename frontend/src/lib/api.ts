@@ -13,6 +13,8 @@ export class ApiError extends Error {
 
   /** Mensagens por campo; as que não são de um campo ficam em `detail`. */
   get fields(): FieldErrors {
+    // A mensagem do servidor para este caso vem meia em inglês.
+    if (this.status === 429) return { detail: ['Demasiadas tentativas. Espera um minuto.'] }
     if (typeof this.body !== 'object' || this.body === null) return {}
     return Object.fromEntries(
       Object.entries(this.body).map(([key, value]) => [key, [value].flat().map(String)]),
