@@ -6,6 +6,8 @@ As versões até à `0.9.0` foram escritas depois, a partir do histórico.
 
 ## [Por lançar]
 
+## [0.11.0] - 2026-12-30
+
 ### Alterado
 - As fotos de progresso ficam no Cloudflare, na União Europeia, até 300 por pessoa. A app volta a pedir a tua autorização na próxima foto.
 
