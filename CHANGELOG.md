@@ -15,6 +15,7 @@ As versões até à `0.9.0` foram escritas depois, a partir do histórico.
 
 ### Corrigido
 - Mudar a data em Corpo já não apaga o peso e as medidas que estavas a escrever.
+- Quem tenta entrar vezes a mais lê o aviso todo em português.
 - Um template criado no admin tem experiência e foco, e aparece na pesquisa de planos.
 
 ## [0.9.0] - 2026-12-29
