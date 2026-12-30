@@ -6,6 +6,8 @@ As versões até à `0.9.0` foram escritas depois, a partir do histórico.
 
 ## [Por lançar]
 
+## [0.10.0] - 2026-12-30
+
 ### Adicionado
 - Desenhos animados da execução dos 85 exercícios do catálogo. Aparecem em pequeno no treino, em Hoje e ao escolher um exercício, e abrem em grande ao tocar.
 
