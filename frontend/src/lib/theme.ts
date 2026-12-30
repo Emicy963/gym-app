@@ -13,7 +13,7 @@ let field: number | undefined
 
 
 /** A cor da marca, nos ecrãs que não são de um dia de treino. */
-const BRAND = 2
+export const BRAND = 2
 
 export function readTheme(): ThemeChoice {
   const saved = localStorage.getItem(KEY)

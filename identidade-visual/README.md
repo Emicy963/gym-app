@@ -48,6 +48,15 @@ Cada formato tem quatro versões, com fundo transparente:
 - Não esticar, não escrever o nome noutra letra e não pôr a versão a cores sobre uma cor de dia.
 - Para mudar alguma coisa, edita `logo/gerar.cjs` e corre `node identidade-visual/logo/gerar.cjs`: refaz tudo.
 
+## Exercícios
+
+Cada exercício tem um boneco animado a fazer a execução, em `exercicios/`.
+
+- O corpo é cinzento, com a cara simples; só o músculo trabalhado tem a cor do dia. No dia preto, o músculo é lima, porque a preto não se via.
+- Subida em cerca de 1 segundo, descida em 2. Os ossos não mudam de comprimento, e pés e mãos não deslizam.
+- Os discos à frente das mãos são só um aro, para se ver a pega.
+- Para um novo: um ficheiro em `exercicios/desenhos/`, a partir de um parecido, e `node identidade-visual/exercicios/gerar.mjs`. Vê as fases com `node identidade-visual/exercicios/fases.mjs leg-press fases.png`.
+
 ## Movimento
 
 Cada animação mostra o que mudou; nenhuma é só enfeite.

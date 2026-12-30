@@ -292,6 +292,34 @@ test('a sugestão sobe a carga no treino seguinte, sem rede, e o histórico most
   await expect(page.getByRole('img', { name: 'Imagem para partilhar: Evolução' })).toBeVisible()
 })
 
+test('ver a execução de um exercício no treino e na sua página, sem rede', async ({
+  page,
+  context,
+}) => {
+  await register(page, 'execucao@example.com')
+  await useTemplate(page, 'Alto volume · 5 dias')
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.getByRole('link', { name: 'Hoje' }).click()
+  await expect(page.getByText('Sincronizado')).toBeVisible()
+  await context.setOffline(true)
+  await startOtherDay(page)
+
+  await page.getByRole('button', { name: 'Trocar' }).click()
+  await page.getByLabel('Procurar exercício').fill('leg press')
+  await page.getByRole('button', { name: /^Leg press\s*Quadríceps$/ }).click()
+  const drawing = page.getByRole('img', { name: 'Execução de Leg press' })
+  const loaded = () => drawing.evaluate((img: HTMLImageElement) => img.naturalWidth)
+  await page.getByRole('button', { name: 'Ver execução de Leg press', exact: true }).click()
+  await expect(drawing).toBeVisible()
+  await expect.poll(loaded).toBeGreaterThan(0)
+  await page.getByRole('button', { name: 'Fechar' }).click()
+  await expect(drawing).toBeHidden()
+
+  await page.getByRole('link', { name: 'Histórico' }).click()
+  await expect(drawing).toBeVisible()
+  await expect.poll(loaded).toBeGreaterThan(0)
+})
+
 test('escolher top set no editor grava a descida do back-off', async ({ page }) => {
   page.on('dialog', (dialog) => dialog.accept())
   await register(page, 'topset@example.com')
