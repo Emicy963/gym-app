@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
+import { DrawingThumb } from '../components/Drawing'
 import { PhaseLinks } from '../components/Nutrition'
 import { Tip } from '../components/Tip'
 import { WeekBar } from '../components/WeekBar'
@@ -14,6 +15,7 @@ import { useApp } from '../lib/context'
 import { localDate, mondayOf, shortDate, weekday } from '../lib/dates'
 import { doneInWeek, musclesText, nextDay, splitName, titleSize, toneOf } from '../lib/days'
 import { formatDecimal } from '../lib/decimal'
+import { drawingOf } from '../lib/drawings'
 import { PHASES, WEEKDAYS } from '../lib/labels'
 import { workingLoad } from '../lib/progression'
 import { act, card, heading, quiet } from '../lib/styles'
@@ -55,7 +57,8 @@ export function Today() {
   const program = data?.programs.find((p) => p.is_active)
   const open = data?.sessions.find((s) => !s.ended_at)
   const today = program?.days.find((d) => d.weekday === weekday(now))
-  useTone(data && toneOf(data.programs, open ? open.training_day : (today?.id ?? null)))
+  const tone = data && toneOf(data.programs, open ? open.training_day : (today?.id ?? null))
+  useTone(tone)
   if (!data) return null
 
   const done = program ? doneInWeek(program, data.sessions, mondayOf(now)) : new Set<number>()
@@ -162,7 +165,7 @@ export function Today() {
       </header>
 
       <div className="flex flex-col gap-3.5 px-6 pt-4">
-        {today && !doneToday && !open && <DayPlan day={today} exercises={data.exercises} />}
+        {today && !doneToday && !open && <DayPlan day={today} exercises={data.exercises} tone={tone} />}
         <Nutrition today={localDate(now)} />
         <SyncPanel />
       </div>
@@ -282,8 +285,11 @@ function Nutrition({ today }: { today: string }) {
 }
 
 /** Os exercícios de hoje, com a carga sugerida e o que muda desde a última vez. */
-function DayPlan({ day, exercises }: { day: TrainingDay; exercises: Map<number, Exercise> }) {
+type DayPlanProps = { day: TrainingDay; exercises: Map<number, Exercise>; tone?: number }
+
+function DayPlan({ day, exercises, tone }: DayPlanProps) {
   const { db } = useApp()
+  const pictured = day.exercises.some((each) => drawingOf(exercises.get(each.exercise)))
   const rows = useLiveQuery(
     () =>
       Promise.all(
@@ -305,10 +311,10 @@ function DayPlan({ day, exercises }: { day: TrainingDay; exercises: Map<number, 
         {rows?.map(({ exercise, plan, suggestion, last }) => {
           const change = suggestion?.load ? suggestion.load - workingLoad(last) : 0
           return (
-            <li key={exercise}>
+            <li key={exercise} className="flex items-center gap-3">
               <Link
                 to={`/exercicios/${exercise}/historico`}
-                className="flex min-h-12 items-baseline gap-2 py-3"
+                className="flex min-h-12 flex-1 items-baseline gap-2 py-3"
               >
                 <span className="flex-1 leading-snug">
                   {exercises.get(exercise)?.name ?? 'Exercício removido'}
@@ -331,6 +337,12 @@ function DayPlan({ day, exercises }: { day: TrainingDay; exercises: Map<number, 
                   </span>
                 )}
               </Link>
+              {/* O lugar fica guardado, para os números continuarem alinhados. */}
+              {pictured && (
+                <div className="w-14 shrink-0">
+                  <DrawingThumb exercise={exercises.get(exercise)} tone={tone} className="w-full" />
+                </div>
+              )}
             </li>
           )
         })}

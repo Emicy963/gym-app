@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Link } from 'react-router'
 
+import { DrawingThumb } from '../components/Drawing'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { SelectField } from '../components/SelectField'
 import { setArchived } from '../db/catalog'
@@ -56,6 +57,7 @@ export function Exercises() {
         {available.map((exercise) => (
           <li key={exercise.id} className="flex min-h-14 items-center justify-between gap-3 py-2">
             <Description exercise={exercise} />
+            <DrawingThumb exercise={exercise} />
             {!exercise.is_global && (
               <Link
                 to={`/exercicios/${exercise.id}`}

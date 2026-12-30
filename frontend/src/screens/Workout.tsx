@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 
+import { DrawingThumb } from '../components/Drawing'
 import { ExercisePicker } from '../components/ExercisePicker'
 import { Rest } from '../components/Rest'
 import { SetDialog } from '../components/SetDialog'
@@ -157,6 +158,7 @@ export function Workout() {
             session={session}
             item={item}
             name={nameOf(item.exercise)}
+            tone={data.tone}
             logs={logs}
             items={items}
             exercises={exercises}
@@ -179,6 +181,7 @@ type LogProps = {
   session: Session
   item: WorkoutItem
   name: string
+  tone?: number
   /** Todas as séries do treino: o descanso conta desde a última, seja de que exercício for. */
   logs: SetLog[]
   items: WorkoutItem[]
@@ -192,7 +195,7 @@ type LogProps = {
 }
 
 function ExerciseLog(props: LogProps) {
-  const { session, item, name, logs, exercises, next, onNext, onFinish, onSwap } = props
+  const { session, item, name, tone, logs, exercises, next, onNext, onFinish, onSwap } = props
   const { db } = useApp()
   const { exercise, plan } = item
   const own = logs.filter((log) => log.exercise === exercise)
@@ -274,9 +277,15 @@ function ExerciseLog(props: LogProps) {
   return (
     <>
       <div>
-        <h1 className="text-[32px] leading-[1.05] font-bold tracking-[-0.02em] text-balance">
-          {name}
-        </h1>
+        <div className="flex items-start justify-between gap-3">
+          <h1
+            // Ao lado do desenho, "Desenvolvimento" não cabe em letra grande.
+            className={`min-w-0 leading-[1.05] font-bold tracking-[-0.02em] text-balance wrap-anywhere ${name.length > 24 ? 'text-[26px]' : 'text-[32px]'}`}
+          >
+            {name}
+          </h1>
+          <DrawingThumb exercise={exercises.get(exercise)} tone={tone} className="w-24" />
+        </div>
         {/* A nota é do exercício planeado, não do que o substituiu. */}
         {plan?.notes && plan.exercise === exercise && (
           <p className="mt-1.5 font-bold">{plan.notes}</p>
@@ -330,6 +339,18 @@ function ExerciseLog(props: LogProps) {
             +
           </button>
         </li>
+        {current && (
+          <li className="ml-auto">
+            <button
+              type="button"
+              aria-label={`Opções: ${current.label.toLowerCase()}`}
+              onClick={() => setDialog('edit')}
+              className={quiet}
+            >
+              Opções
+            </button>
+          </li>
+        )}
       </ul>
 
       {/* Sem saber o que se fez antes, as cargas vinham vazias e já não mudavam. */}
@@ -353,7 +374,6 @@ function ExerciseLog(props: LogProps) {
             step={Number(plan?.load_increment ?? 2.5)}
             barbell={exercises.get(exercise)?.equipment === 'barbell'}
             onDone={() => setPicked(undefined)}
-            onOptions={() => setDialog('edit')}
           />
         ) : (
           <div className="mt-auto flex animate-enter flex-col gap-4">

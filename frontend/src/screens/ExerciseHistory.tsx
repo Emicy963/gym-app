@@ -2,11 +2,13 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
 
+import { Drawing } from '../components/Drawing'
 import { LineChart } from '../components/LineChart'
 import { exerciseHistory } from '../db/queries'
 import { useApp } from '../lib/context'
 import { shortDate } from '../lib/dates'
 import { formatDecimal } from '../lib/decimal'
+import { drawingOf } from '../lib/drawings'
 import { EQUIPMENT, MUSCLES } from '../lib/labels'
 import { oneRepMax } from '../lib/progression'
 import { back, card, page, secondary, title } from '../lib/styles'
@@ -34,6 +36,7 @@ export function ExerciseHistory() {
   if (!data) return null
   const { exercise, history } = data
   if (!exercise) return <Navigate to="/exercicios" replace />
+  const drawing = drawingOf(exercise)
 
   const points = history
     .flatMap(({ session, max }) =>
@@ -62,6 +65,11 @@ export function ExerciseHistory() {
         </p>
       </header>
 
+      {drawing && (
+        <div className={card}>
+          <Drawing src={drawing} name={exercise.name} />
+        </div>
+      )}
       {record && (
         <section aria-label="1RM estimado" className={card}>
           <div>

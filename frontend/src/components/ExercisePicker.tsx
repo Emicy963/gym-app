@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import type { Exercise } from '../db/db'
+import { DrawingThumb } from './Drawing'
 import { MUSCLES } from '../lib/labels'
 import { input, quiet } from '../lib/styles'
 import { matches } from '../lib/text'
@@ -53,17 +54,18 @@ export function ExercisePicker({ title, exercises, current, onPick, onClose }: P
         />
         <ul className="flex-1 divide-y divide-line overflow-y-auto pr-3">
           {found.map((exercise) => (
-            <li key={exercise.id}>
+            <li key={exercise.id} className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => onPick(exercise.id)}
-                className="flex min-h-12 w-full items-center justify-between gap-3 text-left"
+                className="flex min-h-14 flex-1 flex-col justify-center py-2 text-left"
               >
                 <span>{exercise.name}</span>
-                <span className="shrink-0 text-[15px] text-soft">
+                <span className="text-[15px] text-soft">
                   {MUSCLES[exercise.primary_muscle]}
                 </span>
               </button>
+              <DrawingThumb exercise={exercise} />
             </li>
           ))}
           {!found.length && <li className="py-4 text-soft">Nenhum exercício encontrado.</li>}

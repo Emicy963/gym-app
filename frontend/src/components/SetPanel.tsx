@@ -26,7 +26,6 @@ type Props = {
   step: number
   barbell: boolean
   onDone: () => void
-  onOptions: () => void
 }
 
 const show = (value: number | null | undefined) => (value == null ? '' : formatDecimal(value))
@@ -36,7 +35,7 @@ const SETTLE_MS = 500
 
 /** Uma série de cada vez. Só existe na base de dados quando está marcada como feita. */
 export function SetPanel(props: Props) {
-  const { session, exercise, label, number, type, log, step, barbell, onDone, onOptions } = props
+  const { session, exercise, label, number, type, log, step, barbell, onDone } = props
   const { db } = useApp()
   const [draft, setDraft] = useState({
     load_kg: show(log ? log.load_kg : props.load),
@@ -97,13 +96,12 @@ export function SetPanel(props: Props) {
 
   const field = (name: FieldName, unit: string, spoken: string, by: number) => {
     const text = draft[name]
-    const size = text.length <= 4 ? 88 : text.length === 5 ? 72 : 56
     const button = (sign: string, amount: number, action: string) => (
       <button
         type="button"
         aria-label={`${action} ${spoken}`}
         onClick={() => nudge(name, amount)}
-        className="press size-15 shrink-0 rounded-full bg-step text-3xl leading-none font-semibold"
+        className="press size-13 shrink-0 rounded-full bg-step text-2xl leading-none font-semibold"
       >
         {sign}
       </button>
@@ -133,12 +131,12 @@ export function SetPanel(props: Props) {
               if (event.key === 'Enter') event.currentTarget.blur()
             }}
             style={{
-              fontSize: `min(${size}px, ${(size / 3.9).toFixed(1)}vw)`,
+              fontSize: 'min(60px, 15.4vw)',
               width: `${Math.max(1, text.length) * 0.56 + 0.12}em`,
             }}
             className={`num min-w-0 rounded-lg bg-transparent p-0 text-right tracking-[-0.045em] placeholder:text-onfield/40 aria-invalid:underline aria-invalid:decoration-dashed ${moved[name] === 'up' ? 'animate-up' : moved[name] ? 'animate-down' : ''}`}
           />
-          <span className="text-2xl">{unit}</span>
+          <span className="text-xl">{unit}</span>
         </label>
         {button('+', by, 'Mais')}
       </div>
@@ -150,7 +148,7 @@ export function SetPanel(props: Props) {
       {barbell && <LoadBar load={PARSERS.load_kg(draft.load_kg)} />}
       {/* Preso ao fundo: num telemóvel baixo desliza o texto de cima, e isto está sempre à vista. */}
       <div className="sticky bottom-0 z-10 -mb-3 flex flex-1 flex-col gap-3 bg-field pb-3">
-        <div ref={fields} className="my-auto flex flex-col gap-4 py-2 short:[zoom:0.75]">
+        <div ref={fields} className="my-auto flex flex-col gap-2 py-1 short:[zoom:0.85]">
           {field('load_kg', 'kg', 'carga', step)}
           {field('reps', 'reps', 'repetições', 1)}
         </div>
@@ -184,26 +182,21 @@ export function SetPanel(props: Props) {
         )}
 
         <div className="flex flex-col">
-          <button type="button" onClick={save} className={`${act} min-h-18 text-2xl short:min-h-14`}>
+          <button type="button" onClick={save} className={`${act} short:min-h-14`}>
             {log ? 'Guardar' : `${label} ${type === 'warmup' ? 'feito' : 'feita'}`}
           </button>
-          <div className="flex justify-between">
-            <button type="button" onClick={onOptions} className={quiet}>
-              {`Opções: ${label.toLowerCase()}`}
+          {log && (
+            <button
+              type="button"
+              onClick={async () => {
+                await deleteSet(db, log.id)
+                onDone()
+              }}
+              className={quiet}
+            >
+              Não a fiz
             </button>
-            {log && (
-              <button
-                type="button"
-                onClick={async () => {
-                  await deleteSet(db, log.id)
-                  onDone()
-                }}
-                className={quiet}
-              >
-                Não a fiz
-              </button>
-            )}
-          </div>
+          )}
         </div>
         {log?.sync === 'rejected' && (
           <p role="alert" className="font-bold">
