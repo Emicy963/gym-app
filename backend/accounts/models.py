@@ -13,6 +13,7 @@ from django.utils.crypto import constant_time_compare, salted_hmac
 
 # Mudar quando o texto do consentimento mudar.
 CONSENT_VERSION = "2026-12-29"
+PHOTO_CONSENT_VERSION = "2026-12-30"
 
 
 class UserManager(BaseUserManager):
@@ -37,6 +38,9 @@ class User(AbstractUser):
     consent_at = models.DateTimeField("consentimento dado em", null=True, blank=True)
     consent_version = models.CharField("versão do consentimento", max_length=20, blank=True)
     photo_consent_at = models.DateTimeField("autorizou fotos em", null=True, blank=True)
+    photo_consent_version = models.CharField(
+        "versão da autorização de fotos", max_length=20, blank=True
+    )
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []

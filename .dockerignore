@@ -5,6 +5,7 @@
 **/.ruff_cache
 **/dist
 **/staticfiles
+backend/media
 **/.env*
 .git
 .claude

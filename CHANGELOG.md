@@ -6,6 +6,9 @@ As versões até à `0.9.0` foram escritas depois, a partir do histórico.
 
 ## [Por lançar]
 
+### Alterado
+- As fotos de progresso ficam no Cloudflare, na União Europeia, até 300 por pessoa. A app volta a pedir a tua autorização na próxima foto.
+
 ### Segurança
 - Sair da lista de espera confirma-se por email: já ninguém tira de lá o email de outra pessoa.
 

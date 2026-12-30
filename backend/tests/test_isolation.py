@@ -10,7 +10,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.models import User
-from body.models import BodyMetric, ProgressPhoto
+from body.models import BodyMetric, ProgressPhoto, store_photo
 from config.api import router
 from nutrition.models import NutritionTarget, Phase
 from training.models import Exercise, PlannedExercise, Program, Session, SetLog, TrainingDay
@@ -72,7 +72,9 @@ JPEG = b"\xff\xd8\xff\xe0 foto"
 
 
 def make_photo(user):
-    return ProgressPhoto.objects.create(user=user, date="2026-12-01", pose="front", image=JPEG)
+    return ProgressPhoto.objects.create(
+        user=user, date="2026-12-01", pose="front", file=store_photo(JPEG)
+    )
 
 
 def make_metric(user):

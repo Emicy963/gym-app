@@ -22,6 +22,15 @@ services:
         sync: false
       - key: DJANGO_REGISTRATION_EMAILS
         sync: false
+      # Fotos (Cloudflare R2). Sem as quatro, o servidor não arranca.
+      - key: R2_ENDPOINT
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
       # Emails (Brevo). Sem as duas, a app funciona mas não envia nada.
       - key: BREVO_API_KEY
         sync: false

@@ -418,6 +418,17 @@ test('registar peso e medidas sem rede, e guardar uma foto sem a localização',
   const saved = await (await page.request.get(url)).body()
   expect(saved.includes('Exif') || saved.includes('GPS-SECRETO')).toBe(false)
 
+  // Quem autorizou um texto antigo volta a ser perguntado.
+  await expect(page.getByRole('checkbox')).toBeHidden()
+  await page.route('**/api/v1/photos/', (route) =>
+    route.fulfill({ status: 400, json: { consent: ['Falta autorizares.'] } }),
+  )
+  await page
+    .getByLabel('Foto', { exact: true })
+    .setInputFiles({ name: 'foto.jpg', mimeType: 'image/jpeg', buffer: original })
+  await page.getByRole('button', { name: 'Guardar foto' }).click()
+  await expect(page.getByRole('checkbox')).toBeVisible()
+
   await page.getByRole('button', { name: /^Apagar Frente/ }).click()
   await expect(image).toHaveCount(0)
   expect((await page.request.get(url)).status()).toBe(404)

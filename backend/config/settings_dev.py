@@ -6,6 +6,11 @@ for key, value in {
     "DJANGO_SECRET_KEY": "dev-only-not-a-secret-0123456789-0123456789-0123456789",
     "DJANGO_ALLOWED_HOSTS": "localhost,127.0.0.1",
     "DATABASE_URL": "postgresql://gym:gym@127.0.0.1:5433/gym",
+    # Não se usam: aqui as fotos ficam numa pasta.
+    "R2_ENDPOINT": "http://localhost",
+    "R2_BUCKET": "dev",
+    "R2_ACCESS_KEY_ID": "dev",
+    "R2_SECRET_ACCESS_KEY": "dev",
 }.items():
     os.environ.setdefault(key, value)
 
@@ -15,6 +20,10 @@ DEBUG = True
 SESSION_COOKIE_SECURE = False
 CSRF_COOKIE_SECURE = False
 SECURE_SSL_REDIRECT = False
+STORAGES["photos"] = {  # noqa: F405
+    "BACKEND": "django.core.files.storage.FileSystemStorage",
+    "OPTIONS": {"location": BASE_DIR / "media"},  # noqa: F405
+}
 # Nunca sai um email a sério: aparece no terminal ou, nos testes do browser, numa pasta.
 EMAIL_ENABLED = True
 DEFAULT_FROM_EMAIL = "Sópeso <dev@example.com>"
