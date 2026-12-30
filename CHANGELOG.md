@@ -6,6 +6,9 @@ As versões até à `0.9.0` foram escritas depois, a partir do histórico.
 
 ## [Por lançar]
 
+### Segurança
+- Sair da lista de espera confirma-se por email: já ninguém tira de lá o email de outra pessoa.
+
 ## [0.10.0] - 2026-12-30
 
 ### Adicionado

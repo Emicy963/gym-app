@@ -14,6 +14,15 @@ async function register(page: Page, email: string) {
   await expect(page.getByRole('heading', { name: 'Hoje' })).toBeVisible()
 }
 
+/** O último email enviado para este endereço. */
+function mailTo(email: string) {
+  const folder = 'test-results/emails'
+  return readdirSync(folder)
+    .toSorted()
+    .map((name) => readFileSync(`${folder}/${name}`, 'utf8'))
+    .findLast((text) => text.includes(`To: ${email}`))
+}
+
 async function useTemplate(page: Page, name: string) {
   await page.getByRole('link', { name: 'Plano', exact: true }).click()
   const template = page.getByRole('region', { name: `Template ${name}` })
@@ -597,12 +606,22 @@ test('a página de apresentação mostra os planos e recebe o email', async ({ p
   await form.getByRole('button').click()
   await expect(form.getByRole('status')).toHaveText('Estás na lista. Avisamos-te em primeira mão.')
 
-  await page.getByText('Sair da lista').first().click()
+  await page.getByText('Sair da lista', { exact: true }).first().click()
   const leave = page.locator('.sair')
   await leave.getByLabel('O email a retirar').fill('curioso@example.com')
   await leave.getByRole('button').click()
-  await expect(leave.getByRole('status')).toHaveText('O teu email já não está na lista.')
+  await expect(leave.getByRole('status')).toContainText('recebes uma mensagem')
+  const link = () => mailTo('curioso@example.com')?.match(/#sair=\S+/)?.[0]
+  await expect.poll(link).toBeTruthy()
+  await expect(page.locator('.confirmar')).toBeHidden()
   await expect(page.locator('#barra .posto')).toHaveCount(7)
+
+  await page.goto('about:blank')
+  await page.goto(`/conhece/index.html${link()}`)
+  await page.getByRole('button', { name: 'Confirmar: sair da lista' }).click()
+  await expect(page.locator('.confirmar').getByRole('status')).toHaveText(
+    'O teu email já não está na lista.',
+  )
 })
 
 test('recuperar a palavra-passe com o código do email', async ({ page, browser }) => {
@@ -618,11 +637,7 @@ test('recuperar a palavra-passe com o código do email', async ({ page, browser 
 
   await expect(other.getByLabel('Código de 6 algarismos')).toHaveValue('')
 
-  const folder = 'test-results/emails'
-  const sent = () =>
-    readdirSync(folder)
-      .map((name) => readFileSync(`${folder}/${name}`, 'utf8'))
-      .find((text) => text.includes(`To: ${email}`))
+  const sent = () => mailTo(email)
   await expect.poll(sent).toBeTruthy()
   const code = sent()!.match(/^(\d{6})\r?$/m)![1]
 

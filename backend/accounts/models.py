@@ -1,7 +1,9 @@
 import secrets
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib.auth.models import AbstractUser, BaseUserManager
+from django.core import signing
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
@@ -126,10 +128,13 @@ class PasswordReset(models.Model):
 class WaitingEmail(models.Model):
     """Quem pediu novidades na página de apresentação (frontend/public/conhece)."""
 
+    LEAVE_SALT = "sair-da-lista"
+
     email = models.EmailField("email", unique=True)
     consent_at = models.DateTimeField("autorizou em", auto_now_add=True)
     # Quem foi convidado pode criar conta com este email.
     invited_at = models.DateTimeField("convidado em", null=True, blank=True)
+    leave_sent_at = models.DateTimeField("ligação para sair enviada em", null=True, editable=False)
 
     class Meta:
         verbose_name = "email da lista de espera"
@@ -138,6 +143,12 @@ class WaitingEmail(models.Model):
 
     def __str__(self):
         return self.email
+
+    @property
+    def leave_url(self):
+        """Só chega a quem lê este email. Depois do #, não fica nos registos de nenhum servidor."""
+        token = signing.dumps(self.pk, salt=self.LEAVE_SALT)
+        return f"{settings.APP_URL}/conhece#sair={token}"
 
 
 def validate_not_future(value):

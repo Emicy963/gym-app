@@ -1,6 +1,10 @@
+from datetime import timedelta
+
 from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
+from django.core import signing
+from django.db.models import Q
 from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -23,6 +27,7 @@ from .authentication import AnonymousCsrfAuthentication
 from .models import CONSENT_VERSION, PasswordReset, User, WaitingEmail
 from .serializers import (
     JoinWaitingSerializer,
+    LeaveWaitingSerializer,
     LoginSerializer,
     MeSerializer,
     PasswordSerializer,
@@ -145,9 +150,48 @@ class WaitingListView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     def delete(self, request):
+        """Com a ligação recebida por email: saber o email de alguém não chega para o tirar."""
+        serializer = LeaveWaitingSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            pk = signing.loads(serializer.validated_data["token"], salt=WaitingEmail.LEAVE_SALT)
+        except signing.BadSignature as error:
+            raise ValidationError({"detail": "Esta ligação não é válida. Pede outra."}) from error
+        WaitingEmail.objects.filter(pk=pk).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+LEAVE_EMAIL = """Alguém pediu para tirar este email da lista de espera da Sópeso.
+
+Se foste tu, confirma aqui:
+{url}
+
+Se não foste, ignora este email: continuas na lista."""
+# O Brevo grátis envia 300 por dia: ninguém os pode gastar todos com pedidos destes.
+MAX_LEAVE_EMAILS = 20
+
+
+class LeaveWaitingView(APIView):
+    """Pede a ligação para sair. A resposta é sempre a mesma, como a de entrar."""
+
+    authentication_classes = [AnonymousCsrfAuthentication]
+    permission_classes = [AllowAny]
+    throttle_scope = "waiting"
+
+    def post(self, request):
+        if not settings.EMAIL_ENABLED:
+            raise ValidationError({"detail": "Ainda não é possível sair por aqui."})
         serializer = WaitingSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        WaitingEmail.objects.filter(email=serializer.validated_data["email"]).delete()
+        now = timezone.now()
+        entry = WaitingEmail.objects.filter(email=serializer.validated_data["email"]).first()
+        today = WaitingEmail.objects.filter(leave_sent_at__gt=now - timedelta(days=1)).count()
+        if entry and today < MAX_LEAVE_EMAILS:
+            # Um por hora, para não servir para encher a caixa de alguém.
+            free = Q(leave_sent_at=None) | Q(leave_sent_at__lt=now - timedelta(hours=1))
+            if WaitingEmail.objects.filter(free, pk=entry.pk).update(leave_sent_at=now):
+                body = LEAVE_EMAIL.format(url=entry.leave_url)
+                send_later("Sair da lista da Sópeso", body, entry.email)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
