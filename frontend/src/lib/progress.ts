@@ -1,5 +1,6 @@
 import type { Session, SetLog } from '../db/db'
 import type { Performance } from '../db/queries'
+import { mondayOf } from './dates'
 import { oneRepMax } from './progression'
 
 const topLoad = (sets: SetLog[]) => Math.max(...sets.map((set) => set.load_kg))
@@ -42,6 +43,17 @@ export const records = (groups: Map<number, Performance[]>, count: number) =>
     }))
     .filter(({ load }) => load > 0)
     .slice(0, count)
+
+/** Tudo o que já se treinou, para o topo do perfil. */
+export function totals(history: Performance[]) {
+  const sets = history.flatMap((each) => each.sets)
+  return {
+    workouts: history.length,
+    sets: sets.length,
+    tonnes: sets.reduce((sum, set) => sum + set.load_kg * set.reps, 0) / 1000,
+    weeks: new Set(history.map(({ session }) => mondayOf(new Date(`${session.date}T12:00`)))).size,
+  }
+}
 
 export interface Summary {
   minutes: number

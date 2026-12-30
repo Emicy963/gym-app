@@ -18,7 +18,7 @@ import { formatDecimal } from '../lib/decimal'
 import { drawingOf } from '../lib/drawings'
 import { PHASES, WEEKDAYS } from '../lib/labels'
 import { workingLoad } from '../lib/progression'
-import { act, card, heading, quiet } from '../lib/styles'
+import { act, card, header, heading, quiet } from '../lib/styles'
 import { useTone } from '../lib/theme'
 import { TONES } from '../lib/tones'
 import { countSets, workoutItems } from '../lib/workout'
@@ -104,7 +104,7 @@ export function Today() {
 
   return (
     <main className="mx-auto max-w-md animate-enter">
-      <header className="flex flex-col gap-4.5 rounded-b-[28px] bg-field px-6 pt-4.5 pb-6 text-onfield">
+      <header className={header}>
         <div className="flex items-center justify-between">
           <p className="text-[17px] font-medium first-letter:uppercase">
             {now.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' })}

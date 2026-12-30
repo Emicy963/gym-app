@@ -12,7 +12,7 @@ O nome escreve-se **Sópeso**, com acento. Em endereços e nomes de ficheiro, `s
 
 1. **A cor é o dia.** O primeiro dia do plano é violeta, o segundo azul, e assim por diante. A cor nunca é decoração, nem quer dizer bom ou mau.
 2. **Claro e escuro são o mesmo desenho.** No claro, a cor do dia é o fundo. No escuro, é a tinta do título e do botão. Nada muda de sítio nem de tamanho.
-3. **Uma cor de dia por ecrã.** As cores só aparecem juntas na barra da semana, na lista de dias do plano e na barra dos macros.
+3. **Uma cor de dia por ecrã.** As cores só aparecem juntas na barra da semana, na barra da entrada, na lista de dias do plano e na barra dos macros.
 4. **Fora de um dia de treino, a cor é a lima.**
 5. **Texto sobre um disco é sempre noite** (`#0D0F1A`), menos sobre o disco preto, onde é claro.
 6. **Uma só letra**, Familjen Grotesk. A hierarquia faz-se com tamanho e peso. Os números têm todos a mesma largura.
@@ -63,6 +63,7 @@ Cada animação mostra o que mudou; nenhuma é só enfeite.
 
 | Momento | O que acontece |
 |---|---|
+| Criar conta | entra um disco por cada passo certo |
 | Abrir Hoje | os discos entram pela ponta da barra, um a um |
 | Acabar uma série | a cor do dia sobe e enche o ecrã |
 | Descanso | a cor esvazia com o tempo que falta |

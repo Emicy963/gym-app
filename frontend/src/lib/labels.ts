@@ -37,6 +37,14 @@ export const ACTIVITY_LEVELS: Record<string, string> = {
   very_high: 'Muito elevado',
 }
 
+export const ACTIVITY_HINTS: Record<string, string> = {
+  sedentary: 'Sentado quase todo o dia, sem treinar.',
+  light: 'Treino 1 a 3 dias por semana.',
+  moderate: 'Treino 3 a 5 dias por semana.',
+  high: 'Treino 6 ou 7 dias por semana.',
+  very_high: 'Treino diário e trabalho físico.',
+}
+
 export const SET_TYPES: Record<SetType, { name: string; short: string; help: string }> = {
   warmup: {
     name: 'Aquecimento',
