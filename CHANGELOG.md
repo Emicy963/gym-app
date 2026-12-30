@@ -1,0 +1,76 @@
+# Changelog
+
+O que muda na Sópeso, por versão. As versões são do tipo `x.y.z`: `x` para mudanças que obrigam quem usa a adaptar-se, `y` para funcionalidades novas, `z` para correções. A `1.0.0` fica para a abertura ao público.
+
+As versões até à `0.9.0` foram escritas depois, a partir do histórico.
+
+## [Por lançar]
+
+### Adicionado
+- Desenhos animados da execução dos exercícios. Aparecem em pequeno no treino, em Hoje e ao escolher um exercício, e abrem em grande ao tocar.
+
+### Alterado
+- Peso, repetições e RIR ocupam menos espaço no ecrã de treino, para se ler o conselho sem deslizar.
+- "Opções" da série passou para o fim da linha das séries.
+
+## [0.9.0] - 2026-12-29
+
+### Adicionado
+- Página de apresentação em `/conhece`, com lista de espera.
+- Recuperar a palavra-passe com um código enviado por email, e convites por email para a lista de espera.
+
+### Alterado
+- Os exercícios têm os nomes que mais se ouvem no ginásio. A pesquisa também aceita os antigos.
+
+## [0.8.0] - 2026-12-28
+
+### Adicionado
+- Tutorial até ao fim do primeiro treino.
+- Imagens para partilhar o treino, a carga e a evolução.
+
+## [0.7.0] - 2026-12-28
+
+### Adicionado
+- Nome e logo Sópeso, e o endereço `sopeso.vercel.app`.
+- Mudar a palavra-passe.
+- Bulking e cutting à vista em Hoje e em Corpo.
+
+### Corrigido
+- Treinos começados a dobrar e a duração de um treino esquecido aberto.
+- Template de 5 dias repetido.
+
+### Segurança
+- Limite ao tamanho dos pedidos, respostas privadas e política de conteúdos (CSP).
+
+## [0.6.0] - 2026-12-28
+
+### Alterado
+- Novo design: uma cor por dia, claro e escuro, e uma série de cada vez.
+
+## [0.5.0] - 2026-12-27
+
+### Adicionado
+- Fases, calorias e proteína, com revisão a cada 2 semanas.
+- Templates por experiência, dias e foco, com notas por exercício.
+
+## [0.4.0] - 2026-12-27
+
+### Adicionado
+- Volume semanal por músculo.
+- Peso com média de 7 dias, medidas de cada lado, gráficos e fotos de progresso.
+
+## [0.3.0] - 2026-12-26
+
+### Adicionado
+- Histórico geral, por músculo e por exercício.
+
+## [0.2.0] - 2026-12-26
+
+### Adicionado
+- Três métodos de progressão, sugestão de carga, alerta de estagnação e 1RM estimado.
+
+## [0.1.0] - 2026-12-26
+
+### Adicionado
+- Conta, programas, templates, exercícios e registo do treino sem rede, com sincronização.
+- App instalável no telemóvel.

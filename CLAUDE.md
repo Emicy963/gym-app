@@ -26,6 +26,7 @@
 - Na app as fases chamam-se Bulking, Cutting e Manutenção (`PHASES` e `PHASE_HINTS`, em `labels.ts`), a pedido do fundador. Escolhem-se em Hoje ou em Corpo, e `/corpo/fase?tipo=cut` abre já no tipo certo.
 - Templates (66): o catálogo do fundador está em `backend/training/template_catalog.py`, em blocos com séries por nível, e os 2 primeiros em `seed.py`. Uma combinação nova é uma linha em `PROGRAMS`. Um template já criado não se altera pelo `seed`: muda-se no admin.
 - Os exercícios têm os nomes que mais se ouvem no ginásio (Leg press, Mesa flexora, Panturrilha), a pedido do fundador. A pesquisa também aceita os antigos (`SYNONYMS`, em `lib/text.ts`).
+- Desenhos animados dos exercícios: cada um é um ficheiro em `identidade-visual/exercicios/desenhos/`, com o nome do exercício do catálogo, e `node identidade-visual/exercicios/gerar.mjs` cria os SVG em `frontend/src/exercises/`. A app encontra-os pelo nome (`lib/drawings.ts`): mudar o nome de um exercício obriga a mudar o do ficheiro. A miniatura (`DrawingThumb`) aparece no treino, em Hoje e nas listas de exercícios, parada, e ao tocar abre em grande e a mexer; sem desenho, não aparece nada. Fazem-se por grupos musculares, e o fundador confirma a técnica de cada grupo antes do seguinte.
 - `PlannedExercise.notes` é a indicação de execução ("Começa pela perna mais fraca"): escreve-se no editor e aparece no treino.
 - Uma tabela nova no `sync/` tem de entrar em `SYNCED` e no `post` (`backend/training/sync.py`) e em `GymDb.synced`, numa versão nova do Dexie que apague o `cursor`: a versão anterior deitava fora o que não conhecia.
 - Fotos (`ProgressPhoto`) só com rede. O telemóvel redu-las e tira-lhes os metadados (`lib/photo.ts`). Ficam na base de dados, por decisão do fundador; antes de abrir a app a muitos utilizadores, passar para armazenamento de ficheiros.
@@ -188,8 +189,11 @@ A referência é a pasta `identidade-visual/` (guia, cores, símbolo e letra), q
 1. **Nenhum código antes de um plano aprovado.** Para cada fase: apresenta o plano (modelos, endpoints, permissões, ecrãs, testes) e espera aprovação ("Bora!" = aprovado).
 2. Justifica cada decisão que não esteja neste ficheiro. Se discordares de algo aqui, diz porquê antes de implementar.
 3. Testes: permissões e isolamento de dados, cada estratégia de progressão, cálculo de 1RM e de calorias, sincronização offline (idempotência).
-4. Commits pequenos, mensagens em português.
+4. Commits pequenos, mensagens em português. O único autor é o fundador: é proibido o Claude pôr-se como co-autor ou autor, em commits, pull requests ou no projeto.
 5. **Modelos recomendados:** Claude Opus 5.6 para o modelo de dados, as permissões, o motor de progressão, as calorias adaptativas e a sincronização offline. Claude Sonnet 5.6 para endpoints e componentes. Claude Haiku 5.5 para boilerplate, seeds e estilos.
+6. **Ramos:** `main` é a produção (publica-se sozinha no Vercel e no Render) e só recebe versões prontas a lançar. O trabalho faz-se em ramos auxiliares (`feature/...`, `fix/...`, `docs/...`), criados a partir de `develop`, e volta a `develop` depois de testado.
+7. **Documentação:** cada mudança atualiza, no mesmo trabalho, o que a descreve: este ficheiro, `identidade-visual/README.md` e o `CHANGELOG.md` (em "Por lançar").
+8. **Versões:** `x.y.z`. Lançar é dar número e data a "Por lançar" no `CHANGELOG.md`, pôr o mesmo número em `frontend/package.json` (`npm version x.y.z --no-git-tag-version`), juntar `develop` a `main` e criar a tag `vx.y.z`.
 
 ## 9. Primeira tarefa
 
