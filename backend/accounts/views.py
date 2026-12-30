@@ -47,6 +47,22 @@ class CsrfView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+WELCOME_EMAIL = """A tua conta na Sópeso está criada. Falta pôr o primeiro disco na barra.
+
+1. Escolhe um plano, em Plano: pela experiência, pelos dias e pelo foco.
+2. No ginásio, abre Hoje, toca em "Começar treino" e confirma cada série.
+3. No treino seguinte, a app diz-te se já podes subir a carga.
+
+Põe a app no ecrã principal do telemóvel, para também funcionar sem rede:
+- iPhone, no Safari: Partilhar, "Adicionar ao ecrã principal".
+- Android, no Chrome: menu, "Instalar app".
+
+Abrir a Sópeso: {url}
+
+Se não foste tu a criar esta conta, usa "Esqueci-me da palavra-passe" na app: ficas com a conta e \
+podes eliminá-la no Perfil."""
+
+
 class RegisterView(APIView):
     authentication_classes = [AnonymousCsrfAuthentication]
     permission_classes = [AllowAny]
@@ -61,6 +77,9 @@ class RegisterView(APIView):
             consent_at=timezone.now(),
             consent_version=CONSENT_VERSION,
         )
+        if settings.EMAIL_ENABLED:
+            body = WELCOME_EMAIL.format(url=settings.APP_URL)
+            send_later("A tua conta na Sópeso está pronta", body, user.email)
         login(request, user)
         return Response(MeSerializer(user.profile).data, status=status.HTTP_201_CREATED)
 

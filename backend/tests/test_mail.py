@@ -184,6 +184,26 @@ def test_invited_people_can_register_and_get_one_email(boss, settings):
     assert register("Nova@example.com") == 201
 
 
+def test_a_new_account_gets_one_welcome_email(db, settings):
+    assert register("nova@example.com") == 201
+    assert register("nova@example.com") == 400
+    [message] = mail.outbox
+    assert message.to == ["nova@example.com"]
+    assert settings.APP_URL in message.body
+    settings.EMAIL_ENABLED = False
+    assert register("outra@example.com") == 201
+    assert len(mail.outbox) == 1
+
+
+def test_a_failed_welcome_email_still_creates_the_account(db, monkeypatch):
+    def fail(*args):
+        raise OSError("em baixo")
+
+    monkeypatch.setattr("core.mail.send_mail", fail)
+    assert register("nova@example.com") == 201
+    assert User.objects.filter(email="nova@example.com").exists()
+
+
 def test_a_failed_invite_stays_to_invite(boss, monkeypatch):
     for n in range(3):
         WaitingEmail.objects.create(email=f"{n}@example.com")

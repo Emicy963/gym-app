@@ -6,6 +6,9 @@ As versões até à `0.9.0` foram escritas depois, a partir do histórico.
 
 ## [Por lançar]
 
+### Adicionado
+- Quem cria conta recebe um email de boas-vindas, com os primeiros passos.
+
 ## [0.11.0] - 2026-12-30
 
 ### Alterado

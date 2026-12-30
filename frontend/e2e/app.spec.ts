@@ -648,9 +648,10 @@ test('recuperar a palavra-passe com o código do email', async ({ page, browser 
 
   await expect(other.getByLabel('Código de 6 algarismos')).toHaveValue('')
 
-  const sent = () => mailTo(email)
+  // Antes do código chegou o email de boas-vindas.
+  const sent = () => mailTo(email)?.match(/^(\d{6})\r?$/m)?.[1]
   await expect.poll(sent).toBeTruthy()
-  const code = sent()!.match(/^(\d{6})\r?$/m)![1]
+  const code = sent()!
 
   await other.getByLabel('Código de 6 algarismos').fill(code === '000000' ? '111111' : '000000')
   await other.getByLabel('Palavra-passe nova').fill('outra-palavra-longa-7')
