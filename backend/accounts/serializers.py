@@ -60,6 +60,10 @@ class WaitingSerializer(serializers.Serializer):
         return value.lower()
 
 
+class LeaveWaitingSerializer(serializers.Serializer):
+    token = serializers.CharField(max_length=200)
+
+
 class JoinWaitingSerializer(WaitingSerializer):
     consent = serializers.BooleanField()
 

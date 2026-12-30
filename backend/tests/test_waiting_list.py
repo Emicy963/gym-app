@@ -1,4 +1,5 @@
 import json
+import re
 
 import pytest
 from django.conf import settings
@@ -20,14 +21,52 @@ def send(method, **data):
 
 
 @pytest.mark.django_db
-def test_joining_twice_is_the_same_and_leaving_removes():
+def test_joining_twice_is_the_same():
     for email in ("Eu@example.com", "eu@example.com"):
         assert send("post", email=email, consent=True).status_code == 204
     assert WaitingEmail.objects.get().email == "eu@example.com"
-    # Sair responde o mesmo, esteja ou não na lista.
+
+
+LEAVE_URL = reverse("waiting-list-leave")
+
+
+@pytest.fixture
+def sent(monkeypatch):
+    mails = []
+    monkeypatch.setattr("accounts.views.send_later", lambda *mail: mails.append(mail))
+    return mails
+
+
+def ask_to_leave(email):
+    return APIClient().post(LEAVE_URL, {"email": email}, format="json").status_code
+
+
+@pytest.mark.django_db
+def test_only_who_reads_the_email_can_leave(sent):
+    send("post", email="eu@example.com", consent=True)
+    send("post", email="outra@example.com", consent=True)
+    # Saber o email de alguém não o tira da lista.
+    assert send("delete", email="eu@example.com").status_code == 400
+    assert ask_to_leave("EU@example.com") == 204
+    assert WaitingEmail.objects.count() == 2
+    [(_, body, to)] = sent
+    assert to == "eu@example.com"
+    token = re.search(r"#sair=(\S+)", body)[1]
+    assert send("delete", token=token + "x").status_code == 400
     for _ in range(2):
-        assert send("delete", email="EU@example.com").status_code == 204
-    assert not WaitingEmail.objects.exists()
+        assert send("delete", token=token).status_code == 204
+    assert WaitingEmail.objects.get().email == "outra@example.com"
+
+
+@pytest.mark.django_db
+def test_asking_to_leave_sends_few_emails_and_tells_nothing(sent, monkeypatch):
+    monkeypatch.setattr("accounts.views.MAX_LEAVE_EMAILS", 2)
+    for name in "abc":
+        send("post", email=f"{name}@example.com", consent=True)
+    # Quem não está na lista tem a mesma resposta, e cada um só recebe um email por hora.
+    for name in "zaabc":
+        assert ask_to_leave(f"{name}@example.com") == 204
+    assert [to for *_, to in sent] == ["a@example.com", "b@example.com"]
 
 
 @pytest.mark.django_db

@@ -21,8 +21,8 @@ INVITE_EMAIL = """Pediste para receber a Sópeso em primeira mão. Já podes ent
 
 No fim, junta a app ao ecrã principal do telemóvel. Assim também funciona sem rede.
 
-Recebes este email porque te inscreveste em {url}/conhece. Para saíres da lista, usa \
-"Sair da lista" no fundo dessa página."""
+Recebes este email porque te inscreveste em {url}/conhece. Para saíres da lista:
+{leave}"""
 
 
 @admin.register(WaitingEmail)
@@ -50,7 +50,9 @@ class WaitingEmailAdmin(admin.ModelAdmin):
                 try:
                     send_mail(
                         "O teu convite para a Sópeso",
-                        INVITE_EMAIL.format(url=settings.APP_URL, email=entry.email),
+                        INVITE_EMAIL.format(
+                            url=settings.APP_URL, email=entry.email, leave=entry.leave_url
+                        ),
                         None,
                         [entry.email],
                     )
